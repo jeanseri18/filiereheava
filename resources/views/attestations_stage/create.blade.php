@@ -1,12 +1,14 @@
 @extends('layouts.apprh')
 
+@section('title', 'Créer une attestation de stage')
+
 @section('content')
-<div class="container">
-    <div class="card custom-card">
-        <div class="card-body">
-            <h1>Créer une Attestation de Stage</h1>
+<div class="ui-form-page">
+    <x-ui.page-heading title="Créer une attestation de stage" :back-href="route('attestations_stage.index')" back-label="Attestations de stage" />
+    <div class="ui-card">
+        <div class="ui-pane">
             @if($errors->any())
-            <div class="alert alert-danger">
+            <div class="ui-alert ui-alert-danger">
                 <ul>
                     @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
@@ -14,98 +16,53 @@
                 </ul>
             </div>
             @endif
-            <form action="{{ route('attestations_stage.store') }}" method="POST">
+            <form class="ui-form-fields" action="{{ route('attestations_stage.store') }}" method="POST">
                 @csrf
-                <div class="form-group">
+                <div class="ui-field">
                     <label for="id_user">Utilisateur</label>
-                    <select name="id_user" id="id_user" class="form-control">
+                    <select name="id_user" id="id_user" class="ui-input">
                         @foreach($users as $user)
                         <option value="{{ $user->id }}">{{ $user->nom }}</option>
                         @endforeach
                     </select>
                 </div>
 
-                <div class="form-group">
+                <div class="ui-field">
                     <label for="duree_stage">Durée du stage (en mois)</label>
-                    <input type="number" name="duree_stage" id="duree_stage" class="form-control" required>
+                    <input type="number" name="duree_stage" id="duree_stage" class="ui-input" required>
                 </div>
 
-                <div class="form-group">
+                <div class="ui-field">
                     <label for="secteur">Secteur</label>
-                    <input type="text" name="secteur" id="secteur" class="form-control" required>
+                    <input type="text" name="secteur" id="secteur" class="ui-input" required>
                 </div>
 
-                <div class="form-group">
+                <div class="ui-field">
                     <label for="date_debut">Date de début</label>
-                    <input type="date" name="date_debut" id="date_debut" class="form-control" required>
+                    <input type="date" name="date_debut" id="date_debut" class="ui-input" required>
                 </div>
 
-                <div class="form-group">
+                <div class="ui-field">
                     <label for="date_fin">Date de fin</label>
-                    <input type="date" name="date_fin" id="date_fin" class="form-control" required>
+                    <input type="date" name="date_fin" id="date_fin" class="ui-input" required>
                 </div>
                 <div class="mb-3">
-                    <label for="type_contrat" class="form-label">Type de contrat</label>
-                    <select name="type_contrat" id="type_contrat" class="form-control">
+                    <label for="type_contrat" class="ui-label">Type de contrat</label>
+                    <select name="type_contrat" id="type_contrat" class="ui-input">
                         <option value="CDI">CDI</option>
                         <option value="CDD">CDD</option>
                         <option value="Autre">Autre</option>
                     </select>
                 </div>
-                <div class="form-group">
+                <div class="ui-field">
                     <label for="lieu">Lieu</label>
-                    <input type="text" name="lieu" id="lieu" class="form-control" required>
+                    <input type="text" name="lieu" id="lieu" class="ui-input" required>
                 </div>
-                <br>
-                <button type="submit" class="btn btn-success">Créer l'attestation</button>
+
+                <button type="submit" class="ui-button ui-button-primary">Créer l'attestation</button>
             </form>
         </div>
     </div>
 </div>
 
-<!-- Styles personnalisés -->
-<style>
-.custom-card {
-    border: 2px dashed #038C4F;
-    /* Bordure en traits */
-    border-radius: 8px;
-    /* Coins arrondis */
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-    /* Légère ombre */
-    padding: 20px;
-    background-color: #f9f9f9;
-    transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.custom-card:hover {
-    transform: translateY(-5px);
-    /* Effet de survol */
-    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.2);
-}
-
-.btn-success {
-    background-color: #038C4F;
-    border-color: #038C4F;
-}
-
-.btn-success:hover {
-    background-color: #026838;
-    border-color: #026838;
-}
-
-.form-label {
-    font-weight: bold;
-    color: #333;
-}
-
-.form-control {
-    border: 1px solid #ddd;
-    border-radius: 5px;
-}
-
-.form-control:focus {
-    border-color: #038C4F;
-    box-shadow: 0 0 5px rgba(3, 140, 79, 0.5);
-}
-</style>
 @endsection

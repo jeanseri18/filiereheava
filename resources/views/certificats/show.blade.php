@@ -14,7 +14,7 @@
                     <h3><strong><u> CERTIFICAT DE TRAVAIL</u></strong></h3>
                 </div>
 
-                <p>Je soussigné <strong>GBAHI Djoua Luc</strong>, Directeur Exécutif de la Fédération des OPA de Producteurs de la Filière Hévéa de Côte d'Ivoire (FPH-CI), certifie que M./Mme <strong>{{ $certificat->user->name }}</strong>, de numéro CNPS ou numero de paie <strong>{{ $certificat->user->numcnps }}</strong>, a travaillé à la FPH-CI du <strong>{{ \Carbon\Carbon::parse($certificat->date_debut)->locale('fr')->isoFormat('D MMMM YYYY') }}</strong> au <strong>{{ \Carbon\Carbon::parse($certificat->date_fin)->locale('fr')->isoFormat('D MMMM YYYY') }}</strong>.</p>
+                <p>Je soussigné <strong>GBAHI Djoua Luc</strong>, Directeur Exécutif de la Fédération des OPA de Producteurs de la Filière Hévéa de Côte d'Ivoire (FPH-CI), certifie que M./Mme <strong>{{ $certificat->user?->nom ?? 'Utilisateur indisponible' }}</strong>, de numéro CNPS ou numero de paie <strong>{{ $certificat->user?->numcnps ?? '' }}</strong>, a travaillé à la FPH-CI du <strong>{{ \Carbon\Carbon::parse($certificat->date_debut)->locale('fr')->isoFormat('D MMMM YYYY') }}</strong> au <strong>{{ \Carbon\Carbon::parse($certificat->date_fin)->locale('fr')->isoFormat('D MMMM YYYY') }}</strong>.</p>
 
 <p>Il y était sous Contrat à Durée Indéterminée (CDI) en qualité de <strong>{{ $certificat->type_contrat }}</strong>.</p>
 

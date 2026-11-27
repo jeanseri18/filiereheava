@@ -9,11 +9,11 @@
         <p><strong>Monsieur :</strong> GBAHI Djoua Luc</p>
         <p><strong>Matricule :</strong>0002B</p>
         <p><strong>Fonction :</strong>  {{ $demande->service_secteur }}</p>
-        <p>Atteste que  <strong>{{ $demande->user->nom }} {{ $demande->user->prenom }}</strong></p>
-        <p><strong>Matricule :</strong> {{ $demande->user->matricule }}</p>
-        <p><strong>Emploi :</strong> {{ $demande->user->fonction }}</p>
+        <p>Atteste que  <strong>{{ $demande->user?->nom ?? 'Utilisateur indisponible' }} {{ $demande->user?->prenom ?? '' }}</strong></p>
+        <p><strong>Matricule :</strong> {{ $demande->user?->matricule ?? '' }}</p>
+        <p><strong>Emploi :</strong> {{ $demande->user?->fonction ?? '' }}</p>
         <p>Effectivement en service à la FPH-CI depuis le <strong>02 Novembre 2020</strong></p>
-        <p>En qualité de : <strong>{{ $demande->user->fonction }} a la {{ $demande->service_secteur }}</strong></p>
+        <p>En qualité de : <strong>{{ $demande->user?->fonction ?? '' }} a la {{ $demande->service_secteur }}</strong></p>
         
         <p><strong>Bénéficie de son congé annuel, allant du :</strong> <u>{{ \Carbon\Carbon::parse($demande->date_debut)->format('d/m/Y') }}</u> <strong>au</strong> <u> {{ \Carbon\Carbon::parse($demande->date_fin)->format('d/m/Y') }} inclus</u></p>
         <p>Elle devra reprendre le service le <strong> @php

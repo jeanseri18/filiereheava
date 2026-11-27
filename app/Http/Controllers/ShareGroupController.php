@@ -4,30 +4,26 @@ namespace App\Http\Controllers;
 
 use App\Models\ShareGroup;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class ShareGroupController extends Controller
-{public function index()
+{
+    public function index(Request $request)
     {
-        $user = auth()->user(); // Utilisateur connecté
-    
-        // Vérifiez si l'utilisateur a un rôle global
-        if (in_array($user->role, ['admin', 'pca', 'vise', 'directeurexecutif'])) {
-            // Récupérer tous les groupes
-            $groups = ShareGroup::with('creator', 'members')->get();
-        } else {
-            // Récupérer les groupes créés par l'utilisateur ou dont il est membre
-            $groups = ShareGroup::with('creator', 'members')
-                ->where('id_user', $user->id) // Groupes créés par l'utilisateur
-                ->orWhereHas('members', function ($query) use ($user) {
-                    $query->where('id_user', $user->id); // Groupes où l'utilisateur est membre
-                })
-                ->get();
-        }
-    
-        return view('share_groups.index', compact('groups'));
+        $user = $request->user();
+        $search = $request->validate(['search' => ['nullable', 'string', 'max:255']])['search'] ?? '';
+        $global = in_array($user->role, ['admin', 'pca', 'vise', 'directeurexecutif'], true);
+        $groups = ShareGroup::query()
+            ->with(['members' => fn ($members) => $members->select(['users.id', 'users.nom', 'users.file_url'])->orderBy('users.nom')->limit(4)])
+            ->withCount('members')
+            ->when(! $global, fn (Builder $query) => $query->includesUser($user))
+            ->when($search !== '', fn (Builder $query) => $query->where('nom', 'like', '%'.$search.'%'))
+            ->orderBy('nom')->orderBy('id')->paginate(12)->withQueryString();
+
+        return view('share_groups.index', compact('groups', 'search'));
     }
-    
 
     public function create()
     {
@@ -50,25 +46,45 @@ class ShareGroupController extends Controller
     public function show($id)
     {
         $group = ShareGroup::findOrFail($id);
-        $users = User::all();
-        return view('share_groups.show', compact('group', 'users'));
+        Gate::authorize('view', $group);
+        $group->load([
+            'creator',
+            'members' => fn ($members) => $members->with('service')->orderBy('users.nom'),
+        ]);
+        $canManage = Gate::allows('update', $group);
+        $users = $canManage
+            ? User::query()->whereNotIn('id', $group->members->modelKeys())->orderBy('nom')->get(['id', 'nom'])
+            : collect();
+
+        return view('share_groups.show', compact('group', 'users', 'canManage'));
     }
 
     public function addMember(Request $request, $id)
     {
         $group = ShareGroup::findOrFail($id);
+        Gate::authorize('update', $group);
 
-        $request->validate(['id_user' => 'required|exists:users,id']);
-        $group->members()->syncWithoutDetaching([$request->id_user]);
+        $data = $request->validate([
+            'id_user' => ['required', 'integer', 'exists:users,id'],
+        ], [
+            'id_user.required' => 'Choisis un utilisateur à ajouter.',
+            'id_user.exists' => 'Cet utilisateur est indisponible.',
+        ]);
+        $group->members()->syncWithoutDetaching([$data['id_user']]);
 
-        return back()->with('success', 'Membre ajouté avec succès.');
+        return redirect()->route('share_groups.show', $group)->with('success', 'Membre ajouté au groupe.');
     }
 
     public function removeMember($groupId, $userId)
     {
         $group = ShareGroup::findOrFail($groupId);
+        if ((int) auth()->id() !== (int) $userId) {
+            Gate::authorize('update', $group);
+        }
         $group->members()->detach($userId);
 
-        return back()->with('success', 'Membre supprimé avec succès.');
+        $redirect = auth()->user()->can('view', $group) ? back() : redirect()->route('share_groups.index');
+
+        return $redirect->with('success', 'Membre retiré du groupe.');
     }
 }

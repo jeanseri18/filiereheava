@@ -1,90 +1,93 @@
 <?php
+
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rules;
 use App\Models\User;
-use App\Models\Direction;
-use App\Models\Service;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rules\Password;
+use Throwable;
 
 class ProfileController extends Controller
 {
-    /**
-     * Affiche la page de modification du profil.
-     */
-    public function edit()
+    public function edit(Request $request)
     {
-        $user = auth()->user();
-        $directions = Direction::all(); // Récupère toutes les directions
-        $services = Service::all(); // Récupère tous les services
+        $user = $request->user()->load('service');
 
-        return view('parametres.index', compact('user', 'directions', 'services'));
+        return view('parametres.index', compact('user'));
     }
-    /**
-     * Met à jour les informations du profil utilisateur.
-     */
+
     public function update(Request $request)
     {
-        $user = auth()->user();
-
-        $request->validate([
-            'full_name' => 'required|string|max:255',
-      
+        $data = $request->validate([
+            'full_name' => ['required', 'string', 'max:255'],
+        ], [
+            'full_name.required' => 'Saisissez votre nom complet.',
+            'full_name.max' => 'Le nom complet doit comporter au maximum 255 caractères.',
         ]);
 
-        $user->update([
-            'nom' => $request->input('full_name'),
-         
-        ]);
+        $request->user()->update(['nom' => $data['full_name']]);
 
-        return redirect()->route('profile.edit')->with('success', 'Informations mises à jour avec succès.');
+        return redirect()->route('profile.edit')->with('success', 'Nom mis à jour.');
     }
 
-    /**
-     * Met à jour le mot de passe de l'utilisateur.
-     */
     public function updatePassword(Request $request)
     {
-        $user = auth()->user();
-
-        $request->validate([
-            'current_password' => 'required',
-            'password' => ['required', 'confirmed', Rules\Password::defaults()],
+        $data = $request->validate([
+            'current_password' => ['required', 'string', 'current_password'],
+            'password' => ['required', 'confirmed', Password::defaults()],
+        ], [
+            'current_password.required' => 'Saisissez votre mot de passe actuel.',
+            'current_password.current_password' => 'Le mot de passe actuel est incorrect.',
+            'password.required' => 'Saisissez votre nouveau mot de passe.',
+            'password.min' => 'Le nouveau mot de passe doit comporter au moins :min caractères.',
+            'password.confirmed' => 'La confirmation du nouveau mot de passe ne correspond pas.',
         ]);
 
-        if (!Hash::check($request->input('current_password'), $user->password)) {
-            return back()->withErrors(['current_password' => 'Le mot de passe actuel est incorrect.']);
-        }
+        $request->user()->update(['password' => Hash::make($data['password'])]);
 
-        $user->update([
-            'password' => Hash::make($request->input('password')),
-        ]);
-
-        return redirect()->route('profile.edit')->with('success', 'Mot de passe mis à jour avec succès.');
+        return redirect()->route('profile.edit')->with('success', 'Mot de passe modifié.');
     }
+
     public function updatePhoto(Request $request)
     {
         $request->validate([
-            'photo' => 'required|image|mimes:jpeg,png,jpg|max:2048', // Max 2 MB
+            'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ], [
+            'photo.required' => 'Sélectionnez une photo.',
+            'photo.image' => 'Sélectionnez une image JPG, PNG ou WebP.',
+            'photo.mimes' => 'Sélectionnez une image JPG, PNG ou WebP.',
+            'photo.max' => 'La photo doit peser au maximum 2 Mo.',
         ]);
 
-        $user = Auth::user();
+        $id = $request->user()->getKey();
+        $disk = Storage::disk('public');
+        $path = $disk->putFile('profile_photos', $request->file('photo'));
 
-        // Supprimer l'ancienne photo si elle existe
-        if ($user->file_url && Storage::exists($user->file_url)) {
-            Storage::delete($user->file_url);
+        if ($path === false) {
+            return redirect()->route('profile.edit')->withErrors(['photo' => 'Impossible d’enregistrer la photo.']);
         }
 
-        // Enregistrer la nouvelle photo
-        $path = $request->file('photo')->store('profile_photos', 'public');
+        try {
+            $previous = DB::transaction(function () use ($id, $path) {
+                $user = User::query()->lockForUpdate()->findOrFail($id);
+                $previous = $user->file_url;
+                $user->update(['file_url' => $path]);
 
-        // Mettre à jour le champ `file_url`
-        $user->file_url = $path;
-        $user->save();
+                return $previous;
+            });
+        } catch (Throwable $exception) {
+            $disk->delete($path);
 
-        return redirect()->route('profile.edit')->with('success', 'Photo de profil mise à jour avec succès.');
+            throw $exception;
+        }
+
+        if ($previous && dirname($previous) === 'profile_photos') {
+            $disk->delete($previous);
+        }
+
+        return redirect()->route('profile.edit')->with('success', 'Photo de profil enregistrée.');
     }
 }

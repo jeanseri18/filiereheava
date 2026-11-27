@@ -5,10 +5,11 @@ use App\Http\Controllers\DocumentsController;
 
 
 use App\Http\Controllers\ServiceController;
-use App\Http\Controllers\DirectionController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\DocumentFileController;
+use App\Http\Controllers\DocumentLabelController;
 use App\Http\Controllers\ArchiveController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\HistoryController;
@@ -213,19 +214,20 @@ Route::post('attestations_stage/{id}/reject', [AttestationStageController::class
 Route::middleware(['auth'])->group(function () {
     // Afficher les documents partagés avec l'utilisateur
     Route::get('/documents/shared-with-me', [DocumentController::class, 'sharedWithMe'])->name('documents.sharedWithMe');
-    Route::post('/profile/update-photo', [ProfileController::class, 'updatePhoto'])->name('profile.updatePhoto');
 
     // Afficher les documents partagés par l'utilisateur
     Route::get('/documents/shared-by-me', [DocumentController::class, 'sharedByMe'])->name('documents.sharedByMe');
 });
 
 Route::middleware('auth')->group(function () {
-    // Afficher les documents filtrés par statut
-    Route::get('documents/ajoutes', [DocumentController::class, 'added'])->name('documents.added');
-    Route::get('documents/soumis', [DocumentController::class, 'submitted'])->name('documents.submitted');
-    Route::get('documents/en-attente', [DocumentController::class, 'pending'])->name('documents.pending');
-    Route::get('documents/valide', [DocumentController::class, 'validated'])->name('documents.validated');
-    Route::get('documents/rejete', [DocumentController::class, 'rejected'])->name('documents.rejected');
+Route::get('documents/a-classer', [DocumentController::class, 'unclassified'])->name('documents.unclassified');
+
+Route::prefix('etiquettes')->name('document-labels.')->group(function () {
+    Route::get('/{category?}', [DocumentLabelController::class, 'index'])->name('index');
+    Route::post('/{category}', [DocumentLabelController::class, 'store'])->name('store');
+    Route::patch('/{category}/{id}', [DocumentLabelController::class, 'update'])->whereNumber('id')->name('update');
+    Route::patch('/{category}/{id}/activation', [DocumentLabelController::class, 'setActive'])->whereNumber('id')->name('active');
+});
 
 
 Route::get('/share-groups', [ShareGroupController::class, 'index'])->name('share_groups.index');
@@ -253,35 +255,22 @@ Route::get('/histories', [HistoryController::class, 'index'])->name('histories.i
 Route::get('documents', [DocumentController::class, 'index'])->name('documents.index'); // Liste des documents
 Route::get('documents/create', [DocumentController::class, 'create'])->name('documents.create'); // Formulaire de création
 Route::post('documents', [DocumentController::class, 'store'])->name('documents.store'); // Enregistrement d'un document
+Route::get('documents/fichiers', [DocumentController::class, 'files'])->name('documents.files.index');
+Route::get('documents/fichiers/ajouter', [DocumentFileController::class, 'create'])->name('documents.files.create');
+Route::post('documents/fichiers', [DocumentFileController::class, 'store'])->name('documents.files.attach');
+Route::get('documents/fichiers/{file}', [DocumentFileController::class, 'show'])->whereNumber('file')->name('documents.files.detail');
+Route::get('documents/fichiers/{file}/contenu', [DocumentFileController::class, 'content'])->whereNumber('file')->name('documents.files.content');
+Route::get('documents/fichiers/{file}/modifier', [DocumentFileController::class, 'edit'])->whereNumber('file')->name('documents.files.edit');
+Route::put('documents/fichiers/{file}', [DocumentFileController::class, 'update'])->whereNumber('file')->name('documents.files.update');
 Route::get('documents/{document}', [DocumentController::class, 'show'])->name('documents.show'); // Afficher un document spécifique
 Route::get('documents/{document}/edit', [DocumentController::class, 'edit'])->name('documents.edit'); // Formulaire de modification
+Route::post('documents/{document}/fichiers', [DocumentController::class, 'addFiles'])->name('documents.files.store');
+Route::get('documents/{document}/fichiers/{file}', [DocumentController::class, 'showFile'])->whereNumber('file')->name('documents.files.show');
+Route::get('documents/{document}/fichier', [DocumentController::class, 'legacyFile'])->name('documents.files.legacy');
 Route::put('documents/{document}', [DocumentController::class, 'update'])->name('documents.update'); // Mise à jour d'un document
 Route::delete('documents/{document}', [DocumentController::class, 'destroy'])->name('documents.destroy'); // Suppression d'un document
-Route::post('/documents/{id}/update-status', [DocumentController::class, 'updateStatus'])->name('documents.updateStatus');
-
 // Routes pour la gestion des utilisateurs
 
-
-// Routes RESTful pour les directions
-Route::prefix('directions')->name('directions.')->group(function () {
-    // Afficher toutes les directions
-    Route::get('/', [DirectionController::class, 'index'])->name('index');
-
-    // Afficher le formulaire de création
-    Route::get('/create', [DirectionController::class, 'create'])->name('create');
-
-    // Ajouter une nouvelle direction
-    Route::post('/', [DirectionController::class, 'store'])->name('store');
-
-    // Afficher le formulaire de modification d'une direction
-    Route::get('/{direction}/edit', [DirectionController::class, 'edit'])->name('edit');
-
-    // Modifier une direction
-    Route::put('/{direction}', [DirectionController::class, 'update'])->name('update');
-
-    // Supprimer une direction
-    Route::delete('/{direction}', [DirectionController::class, 'destroy'])->name('destroy');
-});
 
 // Routes RESTful pour les services
 Route::prefix('services')->name('services.')->group(function () {
@@ -311,6 +300,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile/update', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.updatePassword');
+    Route::post('/profile/update-photo', [ProfileController::class, 'updatePhoto'])->name('profile.updatePhoto');
 });
 
 Route::middleware(['auth'])->group(function () {
@@ -322,12 +312,9 @@ Route::middleware(['auth'])->group(function () {
 
 
     Route::get('/documentss', [DocumentsController::class, 'index'])->name('documentss.index');
-Route::get('/documentss/attente', [DocumentsController::class, 'attente'])->name('documents.attente');
-Route::get('/documentss/valide', [DocumentsController::class, 'valide'])->name('documents.valide');
 Route::get('/documentss/partages', [DocumentsController::class, 'partages'])->name('documents.partages');
 Route::get('/documentss/recherche', [DocumentsController::class, 'recherche'])->name('documents.recherche');
 Route::get('/documentss/archives', [DocumentsController::class, 'archives'])->name('documents.archives');
-Route::get('/documentss/verification', [DocumentsController::class, 'verification'])->name('documents.verification');
 Route::get('/documentss/historique', [DocumentsController::class, 'historique'])->name('documents.historique');
 Route::get('/utilisateur', [DocumentsController::class, 'utilisateur'])->name('utilisateur.index');
 Route::get('/ressources-humaines', [DocumentsController::class, 'ressourcesHumaines'])->name('ressources.humaines');
@@ -335,35 +322,31 @@ Route::get('/parametres', [DocumentsController::class, 'parametres'])->name('par
 });
 
 
-Route::get('/logins', [AuthController::class, 'showLoginForm'])->name('login');
+Route::get('/', [AuthController::class, 'showLoginForm'])->name('login');
+Route::get('/logins', [AuthController::class, 'showLoginForm']);
 Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
-Route::get('/dashboard', [AuthController::class, 'dashboard'])->name('dashboard');
+Route::get('/dashboard', [AuthController::class, 'dashboard'])->middleware('auth')->name('dashboard');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 
 
-Route::get('/', function () {
-    return view('welcome');
-})->name('login');
-
-
-
 Route::get('/action', function () {
-    return view('action.index');
-})->name('tab');
+    return redirect()->route('dashboard');
+})->middleware('auth')->name('tab');
 
 
 
-Route::get('/menu', function () {
-    return view('dashboard.menu');
-})->name('menu');
+Route::view('/menu', 'dashboard.menu')->middleware('auth')->name('menu');
+Route::get('/admin', fn () => redirect()->route('menu'))->middleware('auth');
+Route::get('/admin/login', fn () => redirect()->route('login'));
 
 
 
-Route::prefix('users')->name('users.')->group(function () {
+Route::middleware(['auth', 'can:manage-users'])->prefix('users')->name('users.')->group(function () {
     Route::get('/', [UserController::class, 'index'])->name('index');
     Route::get('/create', [UserController::class, 'create'])->name('create');
     Route::post('/', [UserController::class, 'store'])->name('store');
+    Route::get('/{user}', [UserController::class, 'show'])->whereNumber('user')->name('show');
     Route::get('/{user}/edit', [UserController::class, 'edit'])->name('edit');
     Route::put('/{id}', [UserController::class, 'update'])->name('update');
     Route::delete('/{user}', [UserController::class, 'destroy'])->name('destroy');

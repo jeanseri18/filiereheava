@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Service;
-use App\Models\Direction;
 use Illuminate\Http\Request;
 
 class ServiceController extends Controller
@@ -16,45 +15,45 @@ class ServiceController extends Controller
 
     public function create()
     {
-        $directions = Direction::where('status', 'actif')->get(); // Charger uniquement les directions actives
-        return view('services.create', compact('directions'));
+        return view('services.create');
     }
 
     public function store(Request $request)
     {
-        $request->validate([
+        $data = $request->validate([
             'nom' => 'required|string|max:255',
-//            'id_direction' => 'required|exists:directions,id',
         ]);
 
-        Service::create($request->all());
-        return redirect()->route('services.index')->with('success', 'Service créé avec succès.');
+        Service::create($data);
+        return redirect()->route('services.index')->with('success', 'Service ou département ajouté.');
     }
 
     public function edit(Service $service)
     {
-        $directions = Direction::where('status', 'actif')->get(); // Charger uniquement les directions actives
-        return view('services.edit', compact('service', 'directions'));
+        return view('services.edit', compact('service'));
     }
 
     public function update(Request $request, Service $service)
     {
-        $request->validate([
+        $data = $request->validate([
             'nom' => 'required|string|max:255',
-//            'id_direction' => 'required|exists:directions,id',
         ]);
 
-        $service->update($request->all());
-        return redirect()->route('services.index')->with('success', 'Service mis à jour avec succès.');
+        $service->update($data);
+        return redirect()->route('services.index')->with('success', 'Service ou département mis à jour.');
     }
 
     public function destroy(Service $service)
     {
         if ($service->users()->exists()) {
-            return redirect()->route('services.index')->with('error', 'Impossible de supprimer ce service car des utilisateurs y sont encore associés.');
+            return redirect()->route('services.index')->with('error', 'Des utilisateurs sont encore associés à ce service ou département.');
+        }
+
+        if ($service->labeledDocuments()->exists() || $service->labeledFiles()->exists()) {
+            return redirect()->route('services.index')->with('error', 'Cette valeur est utilisée pour classer des dossiers ou des fichiers. Tu peux la désactiver dans Étiquettes.');
         }
     
         $service->delete();
-        return redirect()->route('services.index')->with('success', 'Service supprimé avec succès.');
+        return redirect()->route('services.index')->with('success', 'Service ou département supprimé.');
     }
 }

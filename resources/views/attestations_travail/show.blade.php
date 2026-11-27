@@ -14,13 +14,13 @@
 <div style="text-align: justify; font-size: 12pt;">
     <p>
         Je soussigné <strong>GBAHI Djoua Luc</strong>, Directeur Exécutif de la Fédération des OPA de Producteurs
-        de la Filière Hévéa de Côte d'Ivoire (FPH-CI), atteste que <strong>M./Mme {{ $attestation->user->nom }}</strong>,
-        de numéro matricule <strong>{{ $attestation->user->matricule }}</strong>, travaille au sein de ma structure
+        de la Filière Hévéa de Côte d'Ivoire (FPH-CI), atteste que <strong>M./Mme {{ $attestation->user?->nom ?? 'Utilisateur indisponible' }}</strong>,
+        de numéro matricule <strong>{{ $attestation->user?->matricule ?? '' }}</strong>, travaille au sein de ma structure
         depuis le <strong>{{ $attestation->date_embauche->locale('fr')->isoFormat('D MMMM YYYY') }}</strong>.
     </p>
 
     <p>
-        Il/Elle y est sous {{ $attestation->type_contrat }} en qualité de {{ $attestation->user->fonction }}
+        Il/Elle y est sous {{ $attestation->type_contrat }} en qualité de {{ $attestation->user?->fonction ?? '' }}
         au {{ $attestation->lieu_travail }} de la FPH-CI.
     </p>
 

@@ -10,7 +10,7 @@
 <div style="text-align: justify; font-size: 12pt;">
     <p>
         Je soussigné <strong>GBAHI Djoua Luc</strong>, Directeur Exécutif de la FPH-CI, autorise 
-        M./Mme <strong>{{ $autorisation->user->nom }}</strong>, Fonction <strong>{{ $autorisation->user->fonction }}</strong>, 
+        M./Mme <strong>{{ $autorisation->user?->nom ?? 'Utilisateur indisponible' }}</strong>, Fonction <strong>{{ $autorisation->user?->fonction ?? '' }}</strong>,
         à s'absenter du <strong>{{ \Carbon\Carbon::parse($autorisation->date_debut)->locale('fr')->isoFormat('D MMMM YYYY') }}</strong> 
         au <strong>{{ \Carbon\Carbon::parse($autorisation->date_fin)->locale('fr')->isoFormat('D MMMM YYYY') }}</strong>, 
         soit <strong>{{ $autorisation->nombre_jours }} jours</strong> pour <strong>{{ $autorisation->raison }}</strong>.

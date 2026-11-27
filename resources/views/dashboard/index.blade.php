@@ -1,250 +1,87 @@
 @extends('layouts.app')
-
-@section('title', 'Dashboard')
-
-@push('styles')
-<style>
-    /* Supprimer les soulignements des liens */
-a {
-    text-decoration: none;
-}
-
-/* Uniformiser la hauteur des cartes */
-.dashboard-block {
-    height: 100%; /* Assure que toutes les cartes ont une hauteur égale */
-    display: flex;
-    flex-direction: column;    align-items: left;
-
-    justify-content: space-between;
-}
-
-.dashboard-block {
-    background-color: #f8f9fa;
-    border: 1px solid #ddd;
-    border-radius: 8px;
-    padding: 20px;
-    display: flex;
-    align-items: left;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-}
-.dashboard-block i {
-    font-size: 2.5rem;
-    color: black;
-    margin-right: 15px;
-}
-
-.dashboard-block h3, .dashboard-block h6 {
-    margin-bottom: 0;
-}
-
-.dashboard-block p {
-    font-size: 1rem;
-    color: #6c757d;
-    margin-top: 5px;
-}
-
-.quick-action-block {
-    background-color: #038C4F;
-    color: white;
-    border-radius: 8px;
-    padding: 20px;
-}
-
-.quick-action-block .dashboard-block {
-    background-color: white;
-    border: none;
-    box-shadow: none;
-    color: black;
-}
-
-.quick-action-block h6 {
-    color: black;
-    font-weight:bold;
-}
-
-.quick-action-block p {
-    font-size: 0.9rem;
-    color: #5E8868FF;
-    margin-top: 5px;
-}
-
-.statistics-section .dashboard-block {
-    background-color: #FAFBFCFF;
-    border: 1px solid #ddd;
-    border-radius: 8px;
-    padding: 20px;
-    display: flex;
-    align-items: left;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-}
-.statistics-section .dashboard-block i {
-    font-size: 2.5rem;
-    margin-right: 15px;
-    color: #5a5c69;
-}
-.statistics-section .dashboard-block h6 {
-    font-size: 1.2rem;
-    color: #343a40;
-}
-.statistics-section .dashboard-block p {
-    font-size: 1rem;
-    color: #6c757d;
-}
-</style>
-@endpush
+@section('title', 'Tableau de bord')
 
 @section('content')
-<div class="container">
-    <h1 class="text-left mb-4">Tableau de Bord</h1>
+    @php
+        $isAdmin = auth()->user()->role === 'admin';
+        $statistics = [
+            ['Dossiers', $totalFolders, 'folder', 'bg-brand-700 text-white'],
+            ['Fichiers', $totalFiles, 'file', 'bg-brand-700 text-white'],
+            ['Dossiers archivés', $archivedFolders, 'archive', 'bg-sky-50 text-sky-800'],
+        ];
+        $shortcuts = [
+            ['documents.index', 'folder', 'Voir les dossiers'],
+            ['documents.files.index', 'file', 'Voir les fichiers'],
+        ];
+        if ($isAdmin) {
+            $shortcuts[] = ['archives.index', 'archive', 'Consulter les archives'];
+        }
+    @endphp
 
-    <!-- Section des statistiques -->
-    <div class="statistics-section mb-5">
-        <h4 class="text-left mb-4">Statistiques</h4>
-        <div class="row g-4">
-            <div class="col-md-4">
-                <div class="dashboard-block">
-                    <i class="bi bi-files"></i>
-                    <div>
-                        <h6>Total des documents</h6>
-                        <p>{{ $totalDocuments }}</p>
+    <div class="ui-page">
+        <x-ui.page-heading title="Tableau de bord">
+            <x-slot:actions>
+                <a href="{{ route('documents.create') }}" class="ui-button ui-button-primary">
+                    <x-ui.icon name="plus" class="size-4" /> Ajouter un dossier
+                </a>
+            </x-slot:actions>
+        </x-ui.page-heading>
+
+        <dl aria-label="Statistiques de l’archivage" class="grid gap-3 sm:grid-cols-3">
+            @foreach ($statistics as [$label, $value, $icon, $tone])
+                <div class="ui-card ui-kpi">
+                    <div class="flex items-start justify-between gap-2">
+                        <dt>{{ $label }}</dt>
+                        <span class="grid size-8 shrink-0 place-items-center rounded-lg {{ $tone }}"><x-ui.icon :name="$icon" class="size-4" /></span>
                     </div>
+                    <dd>{{ $value }}</dd>
                 </div>
-            </div>
-            <div class="col-md-4">
-                <div class="dashboard-block">
-                    <i class="bi bi-check-circle"></i>
-                    <div>
-                        <h6>Documents validés</h6>
-                        <p>{{ $validatedDocuments }}</p>
+            @endforeach
+        </dl>
+
+        <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,2.5fr)_minmax(15rem,1fr)]">
+            <section class="ui-card overflow-hidden" aria-labelledby="recent-activity">
+                <div class="ui-section-head flex flex-wrap items-center justify-between gap-2">
+                    <h2 id="recent-activity" class="text-base">Dernières actions</h2>
+                    @if ($isAdmin)
+                        <a href="{{ route('histories.index') }}" class="text-sm font-semibold text-brand-800 hover:underline">Voir l’historique</a>
+                    @endif
+                </div>
+                @if ($recentActions->isEmpty())
+                    <x-ui.empty-state icon="clock" title="Aucune activité récente." />
+                @else
+                    <div class="ui-table-scroll">
+                        <table class="ui-table">
+                            <thead><tr><th scope="col">Action</th><th scope="col">Dossier</th><th scope="col">Utilisateur</th><th scope="col">Date</th></tr></thead>
+                            <tbody>
+                                @foreach ($recentActions as $action)
+                                    <tr>
+                                        <td>{{ $action->action }}</td>
+                                        <td>{{ $action->document?->nom ?? '—' }}</td>
+                                        <td>{{ $action->user?->nom ?? '—' }}</td>
+                                        <td>{{ $action->action_date ? \Illuminate\Support\Carbon::parse($action->action_date)->format('d/m/Y H:i') : '—' }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
                     </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="dashboard-block">
-                    <i class="bi bi-clock-history"></i>
-                    <div>
-                        <h6>Documents en attente</h6>
-                        <p>{{ $pendingDocuments }}</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="dashboard-block">
-                    <i class="bi bi-x-circle"></i>
-                    <div>
-                        <h6>Documents rejetés</h6>
-                        <p>{{ $rejectedDocuments }}</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="dashboard-block">
-                    <i class="bi bi-archive"></i>
-                    <div>
-                        <h6>Documents archivés</h6>
-                        <p>{{ $archivedDocuments }}</p>
-                    </div>
-                </div>
-            </div>
+                @endif
+            </section>
+
+            <section class="ui-card overflow-hidden" aria-labelledby="document-shortcuts">
+                <div class="ui-section-head"><h2 id="document-shortcuts" class="text-base">Accès rapides</h2></div>
+                <ul class="divide-y divide-line/70">
+                    @foreach ($shortcuts as [$routeName, $icon, $label])
+                        <li>
+                            <a href="{{ route($routeName) }}" class="group flex items-center gap-2.5 px-4 py-3.5 text-sm font-semibold hover:bg-slate-50">
+                                <span class="ui-icon-box size-8 rounded-lg"><x-ui.icon :name="$icon" class="size-4" /></span>
+                                <span class="flex-1">{{ $label }}</span>
+                                <x-ui.icon name="arrow-right" class="size-4 text-brand-800 transition-transform group-hover:translate-x-0.5" />
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
         </div>
     </div>
-
-
-
-    <!-- Actions rapides -->
-    <div class="quick-action-block mt-5">
-        <h4 class="text-left mb-4">Actions rapides</h4>
-        <div class="row g-4">
-            
-            <div class="col-md-3">
-                <div class="dashboard-block">
-                <a href="{{ route('documents.create')  }}">
-                    <i class="bi bi-upload"></i>
-                    <div>
-                        <h6>Ajouter un document</h6>
-                        <p>Envoyez un document pour validation.</p>
-                    </div>
-                    </a>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="dashboard-block">
-                <a href="{{ route('documents.pending') }}" >
-
-                    <i class="bi bi-check2-square"></i>
-                    <div>
-                        <h6>Valider un document</h6>
-                        <p>Accédez à la liste des documents en attente de votre validation</p>
-                    </div></a>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="dashboard-block">
-                <a href="{{ route('archives.index') }}" >
-
-                    <i class="bi bi-archive"></i>
-                    <div>
-                        <h6>Archivage</h6>
-                        <p>Organisez et stockez vos documents ajoutés archivés.</p>
-                    </div>
-                    </a>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="dashboard-block">
-                <a href="{{ route('archives.index') }}" >
-
-                    <i class="bi bi-search"></i>
-                    <div>
-                        <h6>Recherche</h6>
-                        <p>Recherchez un document spécifique dans votre espace.</p>
-                    </div>
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
-<br><br>
-    <!-- Dernières actions -->
-    <div class="card mb-4">
-    <div class="card-header">
-        <h3 class="card-title">Dernières Actions</h3>
-    </div>
-    <div class="card-body p-0">
-        <table class="table table-striped">
-            <thead>
-                <tr>
-                    <th style="width: 10px">#</th>
-                    <th>Action</th>
-                    <th>Utilisateur</th>
-                    <th>Document</th>
-                    <th>Date</th>
-                    <th>Statut</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($recentActions as $key => $action)
-                <tr class="align-middle">
-                    <td>{{ $key + 1 }}</td>
-                    <td>{{ $action->action }}</td>
-                    <td>{{ $action->user->name }}</td>
-                    <td>{{ $action->document->title }}</td>
-                    <td>{{ $action->action_date->format('Y-m-d H:i:s') }}</td>
-                    <td>
-                        <span class="badge text-bg-{{ $action->status_class }}">
-                            {{ ucfirst($action->status) }}
-                        </span>
-                    </td>
-                </tr>
-                @endforeach
-            </tbody>
-        </table>
-    </div>
-</div>
-
-</div>
 @endsection
-
-@push('scripts')
-{{-- Ajouter des scripts spécifiques à cette page --}}
-@endpush

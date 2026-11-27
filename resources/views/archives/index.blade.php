@@ -1,192 +1,84 @@
 @extends('layouts.app')
+@section('title', 'Archives')
 
 @section('content')
-<div class="container">
-<div class="alert alert-success">
-        <h1>Archivage</h1>
-        <p>Gestion des documents</p>
+    <div class="ui-page">
+        <x-ui.page-heading title="Archives" description="Recherche des dossiers et gère leur archivage." />
+        <x-ui.feedback />
+
+        <form role="search" method="GET" action="{{ route('archives.index') }}" class="ui-card grid items-end gap-3 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <div>
+                <label for="archive-name" class="ui-label">Nom du dossier</label>
+                <input id="archive-name" type="search" name="nom" class="ui-input" value="{{ request('nom') }}">
+            </div>
+            <div>
+                <label for="archive-sharing" class="ui-label">Partage</label>
+                <select id="archive-sharing" name="type_share" class="ui-input">
+                    <option value="">Tous les types</option>
+                    @foreach ($typesShare as $share)
+                        <option value="{{ $share }}" @selected(request('type_share') === $share)>{{ \Illuminate\Support\Str::ucfirst($share) }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="archive-status" class="ui-label">Statut</label>
+                <select id="archive-status" name="status" class="ui-input">
+                    <option value="">Tous les statuts</option>
+                    @foreach ($statuses as $status)
+                        <option value="{{ $status }}" @selected(request('status') === $status)>{{ $status === \App\Models\Document::STATUS_ARCHIVED ? 'Archivé' : 'Disponible' }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button type="submit" class="ui-button ui-button-primary"><x-ui.icon name="search" class="size-4" /> Rechercher</button>
+                <a href="{{ route('archives.index') }}" class="ui-button ui-button-secondary">Réinitialiser</a>
+            </div>
+        </form>
+
+        <section class="ui-card p-3.5 sm:p-5">
+            <x-ui.data-table :client-pages="false">
+                <table class="ui-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Nom</th>
+                            <th scope="col">Type</th>
+                            <th scope="col">Partage</th>
+                            <th scope="col">Statut</th>
+                            <th scope="col">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($documents as $document)
+                            <tr>
+                                <td><a href="{{ route('documents.show', $document) }}" class="font-semibold text-brand-800 hover:underline">{{ $document->nom }}</a></td>
+                                <td>{{ $document->typeLabel?->name ?? $document->type_doc ?? 'Document' }}</td>
+                                <td>{{ $document->type_share }}</td>
+                                <td><x-ui.document-status :status="$document->status" /></td>
+                                <td>
+                                    <div class="flex flex-wrap gap-1.5">
+                                        @if ($document->attachmentCount())
+                                            <a href="{{ route('documents.show', $document) }}#fichiers" class="ui-button ui-button-secondary ui-button-small">
+                                                <x-ui.icon name="file" class="size-4" /> Fichiers
+                                            </a>
+                                        @endif
+                                        @can('update', $document)
+                                            <form method="POST" action="{{ route($document->isArchived() ? 'archives.unarchive' : 'archives.archive', $document) }}">
+                                                @csrf
+                                                <button type="submit" class="ui-button ui-button-secondary ui-button-small">
+                                                    {{ $document->isArchived() ? 'Désarchiver' : 'Archiver' }}
+                                                </button>
+                                            </form>
+                                        @endcan
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="5" class="py-8 text-center text-slate-500">Aucun dossier trouvé.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </x-ui.data-table>
+        </section>
+        {{ $documents->withQueryString()->onEachSide(1)->links('documents.pagination', ['entryName' => 'dossiers']) }}
     </div>
-
-    <!-- Formulaire de recherche -->
-    <form method="GET" action="{{ route('archives.index') }}" class="mb-4">
-        <div class="row g-3">
-            <div class="col-md-3">
-                <input type="text" name="nom" class="form-control" placeholder="Nom du document" value="{{ request('nom') }}">
-            </div>
-            <!--div class="col-md-3">
-                <select name="type_doc" class="form-select">
-                    <option value="">-- Type de document --</option>
-                    @foreach($typesDoc as $type)
-                        <option value="{{ $type }}" {{ request('type_doc') == $type ? 'selected' : '' }}>
-                            {{ ucfirst($type) }}
-                        </option>
-                    @endforeach
-                </select>
-            </div-->
-            <div class="col-md-3">
-                <select name="type_share" class="form-select">
-                    <option value="">-- Type de partage --</option>
-                    @foreach($typesShare as $share)
-                        <option value="{{ $share }}" {{ request('type_share') == $share ? 'selected' : '' }}>
-                            {{ ucfirst($share) }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="col-md-3">
-                <select name="status" class="form-select">
-                    <option value="">-- Statut --</option>
-                    @foreach($statuses as $status)
-                        <option value="{{ $status }}" {{ request('status') == $status ? 'selected' : '' }}>
-                            {{ ucfirst($status) }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-        </div>
-        <div class="row g-3 mt-3">
-            <div class="col-md-12 text-start">
-                <button type="submit" class="btn btn-success">Rechercher</button>
-                <a href="{{ route('archives.index') }}" class="btn btn-secondary">Réinitialiser</a>
-            </div>
-        </div>
-    </form>
-    <div class="card custom-card">
-    <div class="card-body">
-    <!-- Table des résultats -->
-    @if($documents->count())
-
-        <table id ="Table" class="table table-striped">
-        <thead class="table-success">
-        <tr>
-                    <th>#</th>
-                    <th>Nom</th>
-                    <th>Type</th>
-                    <th>Partage</th>
-                    <th>Statut</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($documents as $document)
-                    <tr>
-                        <td>{{ $document->id }}</td>
-                        <td>{{ $document->nom }}</td>
-                        <td>{{ $document->type_doc }}</td>
-                        <td>{{ $document->type_share }}</td>
-                        <td>   <span class="badge-status @if($document->status == 'validé') badge-success
-                                @elseif($document->status == 'rejeté') badge-danger
-                                @elseif($document->status == 'ajouté') badge-warning
-                                @elseif($document->status == 'soumis') badge-info
-                                @else badge-secondary @endif">{{ $document->status }}</span></span></td>
-                        <td>
-                            <a href="{{ asset('storage/' . $document->file_url) }}" class="btn btn-success btn-sm" target="blank">Télécharger</a>
-                            @if($document->status === 'archivé')
-    <form method="POST" action="{{ route('archives.unarchive', $document) }}" style="display:inline;">
-        @csrf
-        <button type="submit" class="btn btn-warning btn-sm">Désarchiver</button>
-    </form>
-@else
-    <form method="POST" action="{{ route('archives.archive', $document) }}" style="display:inline;">
-        @csrf
-        <button type="submit" class="btn btn-danger btn-sm">Archiver</button>
-    </form>
-@endif
-
-                        </td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-
-    @else
-        <p>Aucun document trouvé avec ces critères.</p>
-    @endif
-</div>
-</div>
-</div>
-
-<!-- Styles personnalisés -->
-<style>
-    .badge-status {
-        padding: 5px 10px;
-        border-radius: 12px;
-        font-size: 12px;
-    }
-
-    .badge-success {
-        background-color: #28a745;
-        color: white;
-    }
-    .badge-black {
-        background-color: black;
-        color: white;
-    }
-    .badge-danger {
-        background-color: #dc3545;
-        color: white;
-    }
-
-    .badge-warning {
-        background-color: #ffc107;
-        color: black;
-    }
-
-    .badge-info {
-        background-color: #17a2b8;
-        color: white;
-    }
-
-    .custom-card {
-        border: 2px dashed #038C4F; /* Bordure avec traits */
-        border-radius: 8px; /* Coins arrondis */
-        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* Légère ombre */
-        transition: transform 0.2s, box-shadow 0.2s;
-    }
-
-    .custom-card:hover {
-        transform: translateY(-5px); /* Animation au survol */
-        box-shadow: 0 6px 12px rgba(0, 0, 0, 0.2); /* Ombre plus marquée */
-    }
-
-    .table-bordered th, .table-bordered td {
-        border: 1px dashed #ddd; /* Bordure en traits pour le tableau */
-    }
-
-    .btn-success {
-        background-color: #038C4F;
-        border-color: #038C4F;
-    }
-
-    .btn-success:hover {
-        background-color: #026838;
-        border-color: #026838;
-    }
-</style>
 @endsection
-
-@push('styles')
-<link href="https://cdn.datatables.net/v/bs5/jq-3.7.0/jszip-3.10.1/dt-2.1.8/b-3.2.0/b-colvis-3.2.0/b-html5-3.2.0/b-print-3.2.0/r-3.0.3/datatables.min.css" rel="stylesheet">
-@endpush
-
-@push('scripts')
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
-<script src="https://cdn.datatables.net/v/bs5/jq-3.7.0/jszip-3.10.1/dt-2.1.8/b-3.2.0/b-colvis-3.2.0/b-html5-3.2.0/b-print-3.2.0/r-3.0.3/datatables.min.js"></script>
-<script>
-    $(document).ready(function () {
-        $('#Table').DataTable({
-            responsive: true,
-            dom: 'Bfrtip',
-            buttons: [
-                'copy', 'csv', 'excel', 'pdf', 'print', 'colvis'
-            ],
-            language: {
-                url: "https://cdn.datatables.net/plug-ins/1.13.6/i18n/fr-FR.json"
-
-            }
-        });
-    });
-</script>
-@endpush
-

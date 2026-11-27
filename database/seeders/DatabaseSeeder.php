@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 // use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use App\Models\Service;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -12,11 +13,15 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // \App\Models\User::factory(10)->create();
+        Service::firstOrCreate(['id' => 1], ['nom' => 'Direction Générale']);
 
-        // \App\Models\User::factory()->create([
-        //     'name' => 'Test User',
-        //     'email' => 'test@example.com',
-        // ]);
+        if (app()->environment('local', 'testing')) {
+            $this->call([
+                UserSeeder::class,
+                TestAccountsSeeder::class,
+            ]);
+        }
+
+        $this->call(RoleSeeder::class);
     }
 }

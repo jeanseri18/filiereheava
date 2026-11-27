@@ -1,190 +1,76 @@
 @extends('layouts.apprh')
-
-@section('title', 'Dashboard')
-
-@push('styles')
-<style>
-/* Supprimer les soulignements des liens */
-a {
-    text-decoration: none;
-}
-
-/* Uniformiser la hauteur des cartes */
-.dashboard-block {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    align-items: flex-start;
-}
-
-.dashboard-block {
-    backgroun-color: #f8f9fa;
-    border: 1px solid #ddd;
-    border-radius: 8px;
-    padding: 20px;"
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-    text-align: left;
-}
-
-.dashboard-block i {
-    font-size: 2.5rem;
-    color: black;
-    margin-right: 15px;
-}
-
-.dashboard-block h3, .dashboard-block h6 {
-    margin-bottom: 0;
-}
-
-.dashboard-block p {
-    font-size: 1rem;
-    color: #6c757d;
-    margin-top: 5px;
-}
-
-.status-valid {
-    color: #FCFCFCFF;
-    font-weight: bold;
-}
-
-.status-reject {
-    color: white;
-    font-weight: bold;
-}
-
-</style>
-@endpush
+@section('title', 'Tableau de bord RH')
 
 @section('content')
+    @php
+        $metrics = [
+            ['Demandes de congé', 'demandes_depart_conges', 'demandes.index', 'calendar'],
+            ['Demandes d’absence', 'demandes_absence', 'demandes_absence.index', 'calendar'],
+            ['Autorisations d’absence', 'autorisations_absence', 'autorisations.index', 'file'],
+            ['Attestations de travail', 'attestations_travail', 'attestations_travail.index', 'file'],
+            ['Attestations de stage', 'attestations_stage', 'attestations_stage.index', 'file'],
+            ['Certificats de travail', 'certificats_travail', 'certificats.index', 'file'],
+        ];
+    @endphp
+    <div class="ui-page">
+        <x-ui.page-heading title="Tableau de bord RH" description="Retrouvez vos demandes et suivez leur traitement.">
+            @if (auth()->user()?->permissionrh === 'rh')
+                <x-slot:actions>
+                    <a href="{{ route('personnel.index') }}" class="ui-button ui-button-primary"><x-ui.icon name="users" class="size-4" /> Voir le personnel</a>
+                </x-slot:actions>
+            @else
+                <x-slot:actions>
+                    <a href="{{ route('demandes.create') }}" class="ui-button ui-button-primary"><x-ui.icon name="plus" class="size-4" /> Nouvelle demande de congé</a>
+                </x-slot:actions>
+            @endif
+        </x-ui.page-heading>
 
-<div class="container mt-1">
-    <h2 class="mb-4">Statistiques du Tableau de Bord</h2>
-
-    <div class="row">
-        <!-- Attestations de Stage -->
-        <div class="col-md-4">
-            <div class="card shadow-sm" style="background-color:#038c4f;color:white">
-                <div class="card-body">
-                    <h3 class="card-title" style="font-size: 20px;"> Attestations de Stage</h3></br>
-                    <p class="fs-3 text-white" style="font-size:35px">{{ $stats['attestations_stage'] }}</p>
-                    <p>Validées : <span class="status-valid">{{ $stats['attestations_stage_validees'] }}</span></p>
-                    <p>Rejetées : <span class="status-reject">{{ $stats['attestations_stage_rejetees'] }}</span></p>
-                </div>
-            </div>
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            @foreach ($metrics as [$label, $key, $routeName, $icon])
+                <a href="{{ route($routeName) }}" class="ui-card group flex items-center gap-3 p-4 transition hover:border-brand-300 hover:bg-slate-50 sm:p-5">
+                    <span class="ui-icon-box size-11"><x-ui.icon :name="$icon" class="size-5" /></span>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-sm leading-snug font-medium text-muted">{{ $label }}</p>
+                        <p class="mt-1 text-2xl leading-none font-semibold tracking-tight text-ink tabular-nums">{{ $stats[$key] }}</p>
+                    </div>
+                    <x-ui.icon name="arrow-right" class="size-4 text-brand-800 transition-transform group-hover:translate-x-0.5" />
+                </a>
+            @endforeach
         </div>
 
-        <!-- Attestations de Travail -->
-        <div class="col-md-4">
-            <div class="card shadow-sm" style="background-color:#038c4f;color:white">
-                <div class="card-body">
-                    <h3 class="card-title" style="font-size: 20px;"> Attestations de Travail</h3></br>
-                    <p class="fs-3 text-white" style="font-size:35px">{{ $stats['attestations_travail'] }}</p>
-                    <p>Validées : <span class="status-valid">{{ $stats['attestations_travail_validees'] }}</span></p>
-                    <p>Rejetées : <span class="status-reject">{{ $stats['attestations_travail_rejetees'] }}</span></p>
-                </div>
+        <section class="ui-card overflow-hidden" aria-labelledby="rh-results">
+            <div class="ui-section-head"><h2 id="rh-results" class="text-base">Suivi des validations</h2></div>
+            <div class="ui-table-scroll">
+                <table class="ui-table">
+                    <thead><tr><th scope="col">Dossier</th><th scope="col">Validés</th><th scope="col">Rejetés</th><th scope="col">Taux de validation</th></tr></thead>
+                    <tbody>
+                        @foreach ($metrics as [$label, $key])
+                            @continue(! isset($stats[$key . '_validees'], $stats[$key . '_rejetees']))
+                            @php
+                                $validated = $stats[$key . '_validees'];
+                                $rejected = $stats[$key . '_rejetees'];
+                                $total = max($stats[$key], $validated + $rejected);
+                                $ratio = $total ? (int) round(100 * $validated / $total) : null;
+                            @endphp
+                            <tr>
+                                <td class="font-medium">{{ $label }}</td>
+                                <td><span class="ui-badge ui-badge-success tabular-nums">{{ $validated }}</span></td>
+                                <td><span class="ui-badge ui-badge-danger tabular-nums">{{ $rejected }}</span></td>
+                                <td>
+                                    @if ($ratio !== null)
+                                        <div class="flex min-w-24 items-center gap-2">
+                                            <span class="h-1.5 w-16 rounded bg-brand-100" aria-hidden="true"><span class="block h-1.5 rounded bg-brand-600" style="width: {{ $ratio }}%"></span></span>
+                                            <span class="text-sm font-medium text-muted tabular-nums">{{ $ratio }} %</span>
+                                        </div>
+                                    @else
+                                        <span class="text-sm text-muted">—</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             </div>
-        </div>
-
-        <!-- Certificats de Travail -->
-        <div class="col-md-4">
-            <div class="card shadow-sm" style="background-color:#038c4f;color:white">
-                <div class="card-body">
-                    <h3 class="card-title" style="font-size: 20px;">Certificats de Travail</h3></br>
-                    <p class="fs-3 text-white" style="font-size:35px">{{ $stats['certificats_travail'] }}</p>
-                    <p>Validés : <span class="status-valid">{{ $stats['certificats_travail_validees'] }}</span></p>
-                    <p>Rejetés : <span class="status-reject">{{ $stats['certificats_travail_rejetees'] }}</span></p>
-                </div>
-            </div>
-        </div>
-
-        <!-- Demandes d'Absence -->
-        <div class="col-md-4 mt-4">
-            <div class="card shadow-sm" style="background-color:#038c4f;color:white">
-                <div class="card-body">
-                    <h3 class="card-title" style="font-size: 20px;">Demandes d'Absence</h3></br>
-                    <p class="fs-3 text-white" style="font-size:35px">{{ $stats['demandes_absence'] }}</p>
-                </div>
-            </div>
-        </div>
-
-        <!-- Autorisations d'Absence -->
-        <div class="col-md-4 mt-4">
-            <div class="card shadow-sm" style="background-color:#038c4f;color:white">
-                <div class="card-body">
-                    <h3 class="card-title" style="font-size: 20px;"> Autorisations d'Absence</h3></br>
-                    <p class="fs-3 text-white" style="font-size:35px">{{ $stats['autorisations_absence'] }}</p>
-                </div>
-            </div>
-        </div>
-
-        <!-- Demandes de Congés -->
-        <div class="col-md-4 mt-4">
-            <div class="card shadow-sm" style="background-color:#038c4f;color:white">
-                <div class="card-body">
-                    <h3 class="card-title" style="font-size: 20px;"> Demandes de Congés</h3></br>
-                    <p class="fs-3 text-white" style="font-size:35px">{{ $stats['demandes_depart_conges'] }}</p>
-                </div>
-            </div>
-        </div>
+        </section>
     </div>
-
-    <!-- Graphique -->
-    <div class="mt-5" style="height:350px">
-        <h2 class="text-left">Évolution des demandes validées</h2>
-        <canvas id="statsChart"></canvas>
-    </div>
-</div>
-
 @endsection
-@push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
-    document.addEventListener("DOMContentLoaded", function () {
-        const ctx = document.getElementById('statsChart').getContext('2d');
-        
-        const statsChart = new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: [
-                    'Attestations Stage', 
-                    'Attestations Travail', 
-                    'Certificats Travail', 
-                    'Autorisations Absence', 
-                    'Demandes Absence Validées', 
-                    'Demandes Absence Rejetées', 
-                    'Congés Validés', 
-                    'Congés Rejetés'
-                ],
-                datasets: [{
-                    label: 'Nombre de demandes validées',
-                    data: [
-                        {{ $stats['attestations_stage_validees'] }},
-                        {{ $stats['attestations_travail_validees'] }},
-                        {{ $stats['certificats_travail_validees'] }},
-                        {{ $stats['autorisations_absence'] }},
-                        {{ $stats['demandes_absence_validees'] }},
-                        {{ $stats['demandes_absence_rejetees'] }},
-                        {{ $stats['demandes_depart_conges_validees'] }},
-                        {{ $stats['demandes_depart_conges_rejetees'] }}
-                    ],
-                    backgroundColor: [
-                        '#4CAF50', '#FFC107', '#111315', 
-                        '#FF5722', '#9C27B0', '#795548', 
-                        '#3F51B5', '#E91E63'
-                    ]
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    y: {
-                        beginAtZero: true
-                    }
-                }
-            }
-        });
-    });
-</script>
-@endpush

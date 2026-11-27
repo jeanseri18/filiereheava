@@ -9,7 +9,7 @@ use App\Models\SousCategorie;
 use App\Models\User;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Auth;
-class DocumentrhContoller extends Controller
+class DocumentRhContoller extends Controller
 {
     //
     
@@ -135,4 +135,3 @@ class DocumentrhContoller extends Controller
     
 
     }
-    

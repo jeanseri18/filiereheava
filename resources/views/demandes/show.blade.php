@@ -15,15 +15,15 @@
     <table style="width: 100%; border-collapse: collapse; margin-bottom: 15px;">
         <tr>
             <td style="width: 40%;"><strong>NOM & Prénoms :</strong></td>
-            <td style="width: 60%;"><strong>{{ $demande->user->nom }} {{ $demande->user->prenom }}</strong></td>
+            <td style="width: 60%;"><strong>{{ $demande->user?->nom ?? 'Utilisateur indisponible' }} {{ $demande->user?->prenom ?? '' }}</strong></td>
         </tr>
         <tr>
             <td><strong>N° Matricule :</strong></td>
-            <td>{{ $demande->user->matricule }}</td>
+            <td>{{ $demande->user?->matricule ?? '' }}</td>
         </tr>
         <tr>
             <td><strong>Fonction :</strong></td>
-            <td>{{ $demande->user->fonction }}</td>
+            <td>{{ $demande->user?->fonction ?? '' }}</td>
         </tr>
         <tr>
             <td><strong>Service / Secteur :</strong></td>

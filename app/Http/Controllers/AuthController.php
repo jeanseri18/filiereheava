@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Document;
+use App\Models\DocumentFile;
 use App\Models\History;
 
 class AuthController extends Controller
@@ -12,7 +13,7 @@ class AuthController extends Controller
     // Affiche le formulaire de connexion
     public function showLoginForm()
     {
-        return view('welcome'); // Assurez-vous que votre vue est dans "resources/views/auth/login.blade.php"
+        return Auth::check() ? redirect()->route('menu') : view('welcome');
     }
 
     // Gère la connexion
@@ -23,53 +24,31 @@ class AuthController extends Controller
             'password' => 'required',
         ]);
 
-        if (Auth::attempt($request->only('email', 'password'))) {
+        if (Auth::attempt($request->only('email', 'password'), $request->boolean('remember'))) {
             $request->session()->regenerate();
             return redirect()->route('menu');
         }
 
         return back()->withErrors([
             'email' => 'Les informations de connexion ne sont pas valides.',
-        ]);
+        ])->withInput($request->only('email', 'remember'));
     }
     public function dashboard()
     {
-        // Récupérez l'utilisateur connecté
         $user = auth()->user();
-    
-        // Vérifiez si l'utilisateur a un rôle avec accès global
-        if (in_array($user->role, ['admin', 'pca', 'vise', 'directeurexecutif'])) {
-            // Statistiques globales
-            $totalDocuments = Document::count();
-            $validatedDocuments = Document::where('status', 'validé')->count();
-            $pendingDocuments = Document::where('status', 'en attente')->count();
-            $rejectedDocuments = Document::where('status', 'rejeté')->count();
-            $archivedDocuments = Document::where('status', 'archivé')->count();
-            $recentActions = History::with(['user', 'document'])
-                ->orderBy('action_date', 'desc')
-                ->limit(10)
-                ->get();
-        } else {
-            // Statistiques spécifiques à l'utilisateur connecté
-            $totalDocuments = Document::where('id_creator', $user->id)->count();
-            $validatedDocuments = Document::where('id_creator', $user->id)->where('status', 'validé')->count();
-            $pendingDocuments = Document::where('id_creator', $user->id)->where('status', 'en attente')->count();
-            $rejectedDocuments = Document::where('id_creator', $user->id)->where('status', 'rejeté')->count();
-            $archivedDocuments = Document::where('id_creator', $user->id)->where('status', 'archivé')->count();
-            $recentActions = History::with(['user', 'document'])
-                ->where('id_user', $user->id)
-                ->orderBy('action_date', 'desc')
-                ->limit(10)
-                ->get();
-        }
-    
-        // Retourner la vue avec les données
+        $global = in_array($user->role, ['admin', 'pca', 'vise', 'directeurexecutif'], true);
+        $folders = Document::query()->when(! $global, fn ($query) => $query->where('id_creator', $user->id));
+        $totalFolders = (clone $folders)->count();
+        $archivedFolders = $folders->where('status', Document::STATUS_ARCHIVED)->count();
+        $totalFiles = DocumentFile::query()->when(! $global, fn ($query) => $query->visibleInLibrary($user))->count();
+        $recentActions = History::with(['user', 'document'])
+            ->when(! $global, fn ($query) => $query->where('id_user', $user->id))
+            ->latest('action_date')->limit(10)->get();
+
         return view('dashboard.index', compact(
-            'totalDocuments',
-            'validatedDocuments',
-            'pendingDocuments',
-            'rejectedDocuments',
-            'archivedDocuments',
+            'totalFolders',
+            'totalFiles',
+            'archivedFolders',
             'recentActions'
         ));
     }

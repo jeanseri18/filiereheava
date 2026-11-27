@@ -10,7 +10,7 @@
             </div>
 
             <div class="text-left">
-                <p><strong>Nom & Prénoms :</strong> {{ $ordre->user->nom }}</p>
+                <p><strong>Nom & Prénoms :</strong> {{ $ordre->user?->nom ?? 'Utilisateur indisponible' }}</p>
                 <p><strong>Emploi occupé :</strong> {{ $ordre->emploi_occupe }}</p>
                 <p><strong>Lieu de Mission :</strong> {{ $ordre->lieu_mission }}</p>
                 <p><strong>Objet de la Mission :</strong> {{ $ordre->objet_mission }}</p>

@@ -1,299 +1,123 @@
 @extends('layouts.app')
-
-@section('title', 'Mes Documents')
-
-@push('styles')
-<style>
-    .upload-box {
-        border: 2px solid #038C4F;
-        border-radius: 8px;
-        padding: 20px;
-        text-align: center;
-        background-color: #038C4F;height: 200px;
-        color: white;
-        cursor: pointer;
-        transition: background-color 0.3s ease, transform 0.3s ease;
-    }
-
-    .upload-box:hover {
-        background-color: #01C96F;
-        transform: scale(1.05);
-    }
-
-    .upload-box p {
-        margin: 0;
-        font-size: 18px;
-        color: white;
-    }
-
-    .upload-box input[type="file"] {
-        display: none;
-    }
-
-    .badge-status {
-        padding: 5px 10px;
-        border-radius: 12px;
-        font-size: 12px;
-    }
-
-    .badge-success {
-        background-color: #28a745;
-        color: white;
-    }
-
-    .badge-danger {
-        background-color: #dc3545;
-        color: white;
-    }
-
-    .badge-warning {
-        background-color: #ffc107;
-        color: black;
-    }
-
-    .badge-info {
-        background-color: #17a2b8;
-        color: white;
-    }
-
-    .badge-secondary {
-        background-color: #6c757d;
-        color: white;
-    }
-
-    .card-container {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-        gap: 20px;
-    }
-
-   
-
-
-    .card-body {
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-    }
-
-    .card-actions a {
-        margin-right: 10px;
-        color: #038C4F;
-        transition: color 0.3s ease;
-    }
-
-    .card-actions a:hover {
-        color: #01C96F;
-    }
-
-    .card-title {
-        font-size: 1.25rem;
-        color: #038C4F;
-    }
-
-    .card-text {
-        font-size: 0.875rem;
-        color: #6c757d;
-    }
-
-    .btn {
-        transition: background-color 0.3s ease, transform 0.3s ease;
-    }
-
-    .btn:hover {
-        transform: scale(1.05);
-    }
-</style>
-@endpush
+@section('title', 'Dossiers et fichiers')
 
 @section('content')
-<div class=" p-4   sw-100">
-   
+    @php
+        $tabs = [
+            'documents.index' => 'Tous',
+            'documents.sharedWithMe' => 'Partagés avec moi',
+            'documents.sharedByMe' => 'Partagés par moi',
+            'documents.unclassified' => 'À classer',
+        ];
+        $currentTab = request()->route()?->getName();
+        $query = array_filter(['search' => $search, 'labels' => $filters]);
+    @endphp
 
-    <!-- Titre et bouton d'ajout -->
-    <div class="d-flex justify-content-between align-items-center my-3">
-    <h4 class="text-success d-flex align-items-center">
-        <i class="bi bi-folder-symlink-fill me-2"></i> Liste des Documents
-    </h4>
-       
-    </div>
+    <div class="ui-page" x-data="documentFilters(@js($labelOptions), @js($filters), @js($labelCounts), @js($totals))">
+        <x-ui.page-heading title="Dossiers et fichiers">
+            <x-slot:actions>
+                <a class="ui-button ui-button-secondary" href="{{ route('documents.files.create') }}">
+                    <x-ui.icon name="file" class="size-4" /> Ajouter un fichier
+                </a>
+                <a class="ui-button ui-button-primary" href="{{ route('documents.create') }}">
+                    <x-ui.icon name="plus" class="size-4" /> Ajouter un dossier
+                </a>
+            </x-slot:actions>
+        </x-ui.page-heading>
 
-    <!-- Barre de recherche -->
-    <form method="GET" action="{{ url()->current() }}" class="mb-0">
-        
-            <input type="text" name="search" class="form-control rounded-pill px-3"
-                   placeholder="🔎 Rechercher un document..." value="{{ request('search') }}" style="height: 40px;">
-           <br>
-           <div class="input-group">
-            <button type="submit" class="btn btn-dark btn-sm rounded-pill px-4 me-2" style="height: 40px;">Rechercher</button>
-            <a href="{{ route('documents.create') }}" class="btn rounded-pill btn-success btn-sm d-flex align-items-center" style="height: 40px;">
-            <i class="bi bi-cloud-upload-fill me-2" style="font-size: 1.5rem;"></i> Ajouter un document
-        </a>
-        </div>
-    </form>
+        <x-ui.feedback />
 
-    <!-- Filtres -->
-    
-</div>
-
-
-    <div class="container bg-light">
-    <br>
-    <br>
-    <h5 class="mb-3 text-success"><i class="bi bi-funnel"></i> Filtres</h5>
-    <div class="btn-group flex-wrap mb-3">
-        <a href="{{ route('archives.index') }}" class="btn btn-primary rounded-pill me-2 mb-2"> Tous</a>
-        <a href="{{ route('documents.added') }}" class="btn btn-warning rounded-pill me-2 mb-2"> Ajoutés</a>
-        <a href="{{ route('documents.pending') }}" class="btn btn-secondary rounded-pill me-2 mb-2"> En Attente</a>
-        <a href="{{ route('documents.submitted') }}" class="btn btn-info rounded-pill me-2 mb-2"> Soumis</a>
-        <a href="{{ route('documents.validated') }}" class="btn btn-success rounded-pill me-2 mb-2"> Validés</a>
-        <a href="{{ route('documents.rejected') }}" class="btn btn-danger rounded-pill me-2 mb-2"> Rejetés</a>
-        <a href="{{ route('documents.sharedWithMe') }}" class="btn btn-secondary rounded-pill me-2 mb-2"> Partagés avec moi</a>
-        <a href="{{ route('documents.sharedByMe') }}" class="btn btn-info rounded-pill me-2 mb-2"> Partagés par moi</a>
-    </div>
-        <!-- Zone de téléchargement -->
-        
-        
-        <!-- Message de succès -->
-        @if(session('success'))
-            <div class="alert alert-success">
-                {{ session('success') }}
+        <section class="ui-card">
+            <div x-ref="tabs">
+                <nav aria-label="Dossiers et fichiers" class="flex flex-wrap gap-2 border-b border-line px-4 py-3 sm:px-5">
+                    @foreach ([['documents.index', 'folder', 'Dossiers', ! $files], ['documents.files.index', 'file', 'Fichiers', $files]] as [$route, $icon, $title, $selected])
+                        <a href="{{ route($route, $query) }}"
+                            @if ($selected) aria-current="page" @endif
+                            @class([
+                                'ui-button',
+                                'bg-brand-700 text-white hover:bg-brand-800' => $selected,
+                                'ui-button-secondary' => ! $selected,
+                            ])>
+                            <x-ui.icon :name="$icon" class="size-4" /> {{ $title }}
+                            <span @class([
+                                'rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums',
+                                'bg-white/20 text-white' => $selected,
+                                'bg-slate-100 text-ink' => ! $selected,
+                            ]) x-text="totals[@js($route)]">{{ $totals[$route] }}</span>
+                        </a>
+                    @endforeach
+                </nav>
+                @unless ($files)
+                    <nav aria-label="Vues des dossiers" class="flex flex-wrap gap-1 border-b border-line bg-canvas/60 px-3 py-2.5 sm:px-4">
+                        @foreach ($tabs as $route => $label)
+                            <a href="{{ route($route, $query) }}"
+                                @if ($currentTab === $route) aria-current="page" @endif
+                                @class([
+                                    'rounded-lg px-3 py-2 text-sm font-medium',
+                                    'bg-brand-700 font-semibold text-white' => $currentTab === $route,
+                                    'text-muted hover:bg-white hover:text-brand-950' => $currentTab !== $route,
+                                ])>{{ $label }}</a>
+                        @endforeach
+                    </nav>
+                @endunless
             </div>
-        @endif
-
-        <div class="card-container">
-            @foreach($documents as $document)
-                <div class="card">
-                    <div class="card-body custom-card">
-                        <div class="card-actions">
-                            <a href="{{ route('documents.show', $document->id) }}" class="btn btn-sm text-white">
-                                <i class="bi bi-eye" style="color: gray; font-size: 20px;"></i>
-                            </a>
-                            <a href="{{ route('documents.edit', $document->id) }}" class="btn btn-sm text-white">
-                                <i class="bi bi-pencil" style="color: black; font-size: 20px;"></i>
-                            </a>
-                            <a href="{{ asset('storage/' . $document->file_url) }}" class="btn btn-sm text-white" download target="blank">
-                                <i class="bi bi-download" style="color: black; font-size: 20px;"></i>
-                            </a>
-                            <form action="{{ route('documents.destroy', $document->id) }}" method="POST" style="display:inline;">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="btn btn-sm text-white" onclick="return confirm('Êtes-vous sûr de vouloir supprimer ce document ?')">
-                                    <i class="bi bi-trash" style="color: red; font-size: 20px;"></i>
-                                </button>
-                            </form>
-                        </div>
-                        <div class="text-center">
-                            @switch($document->type_doc)
-                                @case('document')
-                                    <i class="bi bi-file-earmark card-img-top" style="font-size: 110px; color: #038C4F;"></i>
-                                    @break
-                                @case('image')
-                                    <i class="bi bi-file-earmark-image card-img-top" style="font-size: 110px; color: #038C4F;"></i>
-                                    @break
-                                @case('tableaux')
-                                    <i class="bi bi-file-earmark-spreadsheet card-img-top" style="font-size: 110px; color: #038C4F;"></i>
-                                    @break
-                                @case('video')
-                                    <i class="bi bi-file-earmark-play card-img-top" style="font-size: 110px; color: #038C4F;"></i>
-                                    @break
-                                @case('pdf')
-                                    <i class="bi bi-file-earmark-pdf card-img-top" style="font-size: 110px; color: #038C4F;"></i>
-                                    @break
-                                @default
-                                    <i class="bi bi-file-earmark card-img-top" style="font-size: 110px; color: #038C4F;"></i>
-                            @endswitch
-                        </div>
-                        <br>
-                        <h3 class="card-title"><strong>{{ $document->nom ?? $document->document->nom }}</strong></h3>
-                        <p class="card-text" style="font-size: 13px">Type de partage: {{ $document->type_share }}
-                            <br>Ajouté le : {{ $document->created_at }}
-                            <br> Par : {{ optional($document->creator)->nom ?? 'Moi' }}
-                        </p>
-                        <p class="card-text">
-                            <span class="badge-status @if($document->status ?? $document->document->status == 'validé') badge-success
-                                @elseif($document->status ?? $document->document->status == 'rejeté') badge-danger
-                                @elseif($document->status ?? $document->document->status == 'en attente') badge-secondary
-                                @elseif($document->status ?? $document->document->status == 'ajouté') badge-warning
-                                @elseif($document->status ?? $document->document->status == 'soumis') badge-info
-                                @else badge-secondary @endif">{{ $document->status ?? $document->document->status }}</span>
-                        </p>
-                        <hr/>
-                        <div class="row">
-                            @if($document->status == 'ajouté')
-                                <div class="col-md-4">
-                                    <form action="{{ route('documents.updateStatus', $document->id) }}" method="POST" style="display: inline;">
-                                        @csrf
-                                        <button type="submit" name="status" value="en attente" class="btn btn-secondary attente">
-                                            Soumettre
-                                        </button>
-                                    </form>
-                                </div>
-                            @endif
-                            @if(auth()->user()->role==='manager' && $document->status == 'en attente')
-                                <div class="col-md-4">
-                                    <form action="{{ route('documents.updateStatus', $document->id) }}" method="POST" style="display: inline;">
-                                        @csrf
-                                        <button type="submit" name="status" value="soumis" class="btn btn-success soumis">
-                                            Valider
-                                        </button>
-                                    </form>
-                                </div>
-                                <div class="col-md-4">
-                                    <form action="{{ route('documents.updateStatus', $document->id) }}" method="POST" style="display: inline;">
-                                        @csrf
-                                        <button type="submit" name="status" value="rejeté" class="btn btn-danger rejete">
-                                            Rejeter
-                                        </button>
-                                    </form>
-                                </div>
-                            @endif
-                            @if(auth()->user()->role==='admin' && $document->status == 'soumis')
-                                <div class="col-md-4">
-                                    <form action="{{ route('documents.updateStatus', $document->id) }}" method="POST" style="display: inline;">
-                                        @csrf
-                                        <button type="submit" name="status" value="validé" class="btn btn-success valide">
-                                            Valider
-                                        </button>
-                                    </form>
-                                </div>
-                                <div class="col-md-4">
-                                    <form action="{{ route('documents.updateStatus', $document->id) }}" method="POST" style="display: inline;">
-                                        @csrf
-                                        <button type="submit" name="status" value="rejeté" class="btn btn-danger rejete">
-                                            Rejeter
-                                        </button>
-                                    </form>
-                                </div>
-                            @endif
-                        </div>
+            <form role="search" method="GET" action="{{ url()->current() }}" x-ref="form" x-on:submit.prevent="apply()" class="space-y-3 px-4 py-4 sm:px-5">
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="relative min-w-40 flex-1 sm:max-w-sm">
+                        <label for="document-search" class="sr-only">{{ $files ? 'Rechercher un fichier' : 'Rechercher un dossier' }}</label>
+                        <x-ui.icon name="search" class="pointer-events-none absolute inset-y-0 left-3 my-auto size-4 text-muted" />
+                        <input id="document-search" name="search" type="search" class="ui-input pl-9"
+                            value="{{ $search }}" placeholder="{{ $files ? 'Nom du fichier' : 'Nom du dossier' }}">
                     </div>
+                    <button type="submit" class="ui-button ui-button-secondary">Rechercher</button>
+                    <a class="ui-button ui-button-secondary" href="{{ url()->current() }}">Effacer les filtres</a>
                 </div>
-            @endforeach
-        </div>
 
-        <!-- Pagination -->
-        <div class="d-flex justify-content-center">
-            {!! $documents->links() !!}
+                <div class="relative flex flex-wrap items-center gap-2" aria-label="Étiquettes">
+                    @foreach (\App\Enums\DocumentLabelCategory::cases() as $category)
+                        @php($key = $category->value)
+                        <details class="sm:relative" x-on:click.outside="$el.open = false" x-on:keydown.escape="$el.open = false">
+                            <summary class="ui-button ui-button-secondary ui-button-small cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                                {{ $category->title() }} <x-ui.icon name="chevron" class="size-4" />
+                            </summary>
+                            <div @class([
+                                'absolute inset-x-0 top-full z-20 mt-1 max-h-52 space-y-1 overflow-y-auto rounded-xl border border-line bg-white p-2 shadow-lg sm:w-56',
+                                'sm:left-auto' => $loop->last,
+                                'sm:right-auto' => ! $loop->last,
+                            ])>
+                                @forelse ($labelOptions[$key] as $option)
+                                    <label class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50">
+                                        <input type="checkbox" name="labels[{{ $key }}][]" value="{{ $option['id'] }}"
+                                            @checked(in_array($option['id'], $filters[$key] ?? []))
+                                            x-model="selected['{{ $key }}']" x-on:change="$nextTick(() => apply())">
+                                        <span class="min-w-0 grow wrap-break-word">{{ $option['name'] }}</span>
+                                        <span class="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold tabular-nums"
+                                            data-label-count="{{ $key }}-{{ $option['id'] }}"
+                                            x-text="labelCounts[@js($key)]?.[{{ $option['id'] }}] ?? 0">{{ $labelCounts[$key][$option['id']] ?? 0 }}</span>
+                                    </label>
+                                @empty
+                                    <p class="p-2 text-sm text-muted">Aucune valeur</p>
+                                @endforelse
+                            </div>
+                        </details>
+                    @endforeach
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2" x-show="active.length" x-cloak aria-label="Filtres actifs">
+                    <template x-for="filter in active" x-bind:key="filter.key">
+                        <button type="button" class="document-filter-chip inline-flex items-center gap-1.5 rounded-full bg-brand-700 px-3 py-1 text-sm font-medium text-white"
+                            x-on:click="remove(filter)" x-bind:aria-label="'Retirer le filtre ' + filter.name">
+                            <span x-text="filter.name"></span><span aria-hidden="true">×</span>
+                        </button>
+                    </template>
+                </div>
+                <p class="text-sm text-red-700" role="alert" x-text="error" x-show="error" x-cloak></p>
+            </form>
+
+        </section>
+
+        <div x-ref="results" x-bind:aria-busy="loading.toString()" aria-live="polite">
+            @include($resultsView)
         </div>
     </div>
 @endsection
-
-@push('styles')
-<style>
-
-
-    .custom-card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 6px 12px rgba(0, 0, 0, 0.2);
-    }
-</style>
-
-<link href="https://cdn.datatables.net/v/bs5/jq-3.7.0/jszip-3.10.1/dt-2.1.8/b-3.2.0/b-colvis-3.2.0/b-html5-3.2.0/b-print-3.2.0/r-3.0.3/datatables.min.css" rel="stylesheet">
-@endpush
-
-@push('scripts')
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
-<script src="https://cdn.datatables.net/v/bs5/jq-3.7.0/jszip-3.10.1/dt-2.1.8/b-3.2.0/b-colvis-3.2.0/b-html5-3.2.0/b-print-3.2.0/r-3.0.3/datatables.min.js"></script>
-@endpush

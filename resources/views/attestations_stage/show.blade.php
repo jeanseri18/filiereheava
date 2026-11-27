@@ -15,7 +15,7 @@
     <p>
         Je soussigné <strong>GBAHI Djoua Luc</strong>, Directeur Exécutif de la Fédération des OPA de Producteurs
         de la Filière Hévéa de Côte d'Ivoire (FPH-CI), certifie que
-        <strong>M./Mlle {{ $attestation->user->nom }}</strong>, a effectué un stage de
+        <strong>M./Mlle {{ $attestation->user?->nom ?? 'Utilisateur indisponible' }}</strong>, a effectué un stage de
         <strong>{{ $attestation->duree_stage }}</strong> mois au sein de ma structure.
     </p>
 

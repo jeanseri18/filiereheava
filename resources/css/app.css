@@ -1,0 +1,144 @@
+@import '@fontsource/instrument-sans/latin-400.css';
+@import '@fontsource/instrument-sans/latin-500.css';
+@import '@fontsource/instrument-sans/latin-600.css';
+@import '@fontsource/instrument-sans/latin-700.css';
+@import 'tailwindcss';
+
+@source '../views/**/*.blade.php';
+@source '../js/**/*.js';
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+
+@theme {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+    --color-brand-50: #eff7f1;
+    --color-brand-100: #deeee3;
+    --color-brand-200: #c2e0cd;
+    --color-brand-300: #a0cdb0;
+    --color-brand-600: #46945f;
+    --color-brand-700: #34764a;
+    --color-brand-800: #285b39;
+    --color-brand-900: #20482d;
+    --color-brand-950: #142e1f;
+    --color-canvas: #f5f6f5;
+    --color-line: #dfe6de;
+    --color-ink: #0c1f13;
+    --color-muted: #566257;
+}
+
+@layer base {
+    body { @apply bg-slate-50 font-sans text-slate-800 antialiased; }
+    [x-cloak] { display: none !important; }
+}
+
+@layer components {
+    .ui-button {
+        @apply inline-flex min-h-10 items-center gap-2 rounded-xl border border-transparent px-3.5 py-2 text-sm font-semibold transition-colors;
+        @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+    .ui-button-primary { @apply border-brand-600 bg-brand-600 text-white hover:border-brand-700 hover:bg-brand-700; }
+    .ui-button-secondary { @apply border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50; }
+    .ui-button-danger { @apply border-red-200 bg-white text-red-700 hover:bg-red-50; }
+    .ui-label { @apply mb-1.5 block text-sm font-medium text-slate-700; }
+    .ui-input {
+        @apply block min-h-10 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs outline-none transition;
+        @apply placeholder:text-slate-500 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 aria-invalid:border-red-500 disabled:bg-slate-50;
+    }
+    .ui-alert { @apply flex items-start gap-2 rounded-xl border px-3.5 py-3 text-sm; }
+    .ui-alert-danger { @apply border-red-200 bg-red-50 text-red-800; }
+    .ui-alert-success { @apply border-brand-700 bg-brand-700 text-white; }
+    .ui-alert-warning { @apply border-amber-200 bg-amber-50 text-amber-900; }
+    .ui-alert-info { @apply border-sky-200 bg-sky-50 text-sky-900; }
+}
+
+@layer components {
+    .ui-application { @apply bg-canvas text-ink; }
+    .ui-application :where(a, button, summary):focus-visible {
+        @apply outline-2 outline-offset-2 outline-brand-600;
+    }
+    #workspace-sidebar :where(a, button):focus-visible { @apply outline-white; }
+    .ui-application .ui-button { @apply gap-2 rounded-lg px-3.5 font-semibold; }
+    .ui-application .ui-button-secondary { @apply border-line text-ink hover:border-brand-200 hover:bg-slate-50; }
+    .ui-application .ui-label { @apply mb-1.5 text-sm font-semibold text-ink; }
+    .ui-application .ui-input {
+        @apply min-h-11 rounded-lg border-line bg-white text-ink shadow-none;
+        @apply placeholder:text-muted focus:border-brand-600 focus:ring-brand-100;
+    }
+    .ui-card {
+        @apply min-w-0 rounded-2xl border border-line bg-white;
+        box-shadow: 0 2px 4px rgb(35 62 40 / 0.035);
+    }
+    .ui-pane { @apply space-y-5 p-4 sm:p-6; }
+    .ui-section-head { @apply border-b border-line px-4 py-4 font-semibold text-ink sm:px-6; }
+    .ui-page { @apply space-y-5 sm:space-y-6; }
+    .ui-grid { @apply grid min-w-0 grid-cols-1 gap-4 md:grid-cols-12; }
+    .ui-field { @apply mb-4; }
+    .ui-field > label, .ui-form-page form :where(label:not([class])) { @apply mb-1.5 block text-sm font-semibold text-ink; }
+    .ui-input[type='file'] { @apply file:mr-3 file:rounded-md file:border-0 file:bg-brand-700 file:px-2.5 file:py-1 file:font-semibold file:text-white; }
+    .ui-input[multiple] { @apply min-h-32; }
+    .ui-input[required] { @apply invalid:focus:border-red-500; }
+    .ui-application .ui-button-small { @apply min-h-8 rounded-md px-2.5 py-1.5 text-xs; }
+    .ui-badge { @apply inline-flex w-fit items-center rounded-md px-2 py-1 text-xs font-semibold whitespace-nowrap; }
+    .ui-badge-success { @apply bg-brand-700 text-white; }
+    .ui-badge-warning { @apply bg-amber-100 text-amber-900; }
+    .ui-badge-danger { @apply bg-red-100 text-red-800; }
+    .ui-badge-info { @apply bg-sky-100 text-sky-900; }
+    .ui-badge-neutral { @apply bg-slate-100 text-slate-700; }
+    .ui-heading { @apply flex flex-wrap items-end justify-between gap-x-6 gap-y-3 pb-1; }
+    .ui-heading > div:first-child { @apply min-w-0; }
+    .ui-heading h1 { @apply text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-4xl; }
+    .ui-form-page { @apply mx-auto max-w-4xl space-y-5 sm:space-y-6; }
+    .ui-form-page .ui-pane { @apply p-5 sm:p-8; }
+    .ui-form-actions { @apply flex flex-wrap items-center justify-end gap-2.5 border-t border-line pt-5; }
+    .ui-form-stack { @apply space-y-4; }
+    .ui-form-fields { @apply grid items-start gap-4 sm:grid-cols-2 sm:gap-x-5; }
+    .ui-form-fields > :where(div, fieldset) { @apply m-0 min-w-0; }
+    .ui-form-fields > :is(.ui-alert, .ui-grid, p, hr, button, .ui-form-actions, div:has(> textarea, > input[type=file]), div:last-child:has(> button[type=submit])) {
+        @apply col-span-full;
+    }
+    .ui-form-fields > button { @apply justify-self-end; }
+    .ui-form-fields > :last-child:is(button[type=submit], div:has(> button[type=submit])),
+    .ui-form-stack > :last-child:is(div:has(> button[type=submit])) { @apply mt-1; }
+    .ui-kpi { @apply flex min-h-27 flex-col justify-between gap-3 p-4 sm:p-5; }
+    .ui-kpi dt { @apply text-sm leading-snug font-medium text-muted; }
+    .ui-kpi dd { @apply text-3xl leading-none font-semibold tracking-tight text-ink tabular-nums; }
+    .ui-icon-box { @apply inline-grid size-10 shrink-0 place-items-center rounded-xl bg-brand-700 text-white; }
+    .ui-table { @apply w-full border-collapse text-left text-sm text-ink; }
+    .ui-table th { @apply border-b border-line bg-brand-700 px-4 py-3 align-middle text-xs font-semibold whitespace-nowrap text-white; }
+    .ui-table td { @apply border-t border-line/70 px-4 py-3.5 align-middle; }
+    .ui-table td[colspan] { @apply py-8 text-center text-muted; }
+    .ui-table tbody tr:nth-child(even) { @apply bg-canvas/55; }
+    .ui-table tbody tr:hover { @apply bg-slate-50; }
+    .ui-table-scroll, .ui-pane:has(> .ui-table) { @apply overflow-x-auto; }
+    .ui-table td:has(.ui-button) { @apply min-w-28; }
+    .ui-table td .ui-button { @apply my-0.5; }
+    .ui-table th[aria-sort='ascending'] button::after { content: ' ↑'; }
+    .ui-table th[aria-sort='descending'] button::after { content: ' ↓'; }
+    .ui-workspace :where(h1) { @apply text-[1.75rem] leading-tight font-semibold tracking-tight text-ink sm:text-4xl; }
+    .ui-workspace :where(h2) { @apply text-xl font-semibold tracking-tight text-ink; }
+    .ui-workspace :where(h3, h4, h5, h6) { @apply text-base font-semibold text-ink; }
+    .ui-workspace :where(hr) { @apply my-4 border-line; }
+    .ui-workspace :where(a:not([class])) { @apply text-brand-800 underline underline-offset-2; }
+    .ui-workspace :where(input[type=checkbox], input[type=radio]) { @apply accent-brand-600; }
+    .ui-list { @apply divide-y divide-line rounded-xl border border-line; }
+    .ui-list-item { @apply px-4 py-3; }
+    .ui-tablist { @apply flex flex-wrap gap-1.5 border-b border-line pb-2; }
+    .ui-tab {
+        @apply rounded-lg px-3 py-2 text-sm font-medium text-muted hover:bg-canvas;
+        @apply aria-selected:bg-brand-700 aria-selected:text-white;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .document-filter-chip { animation: document-filter-in 180ms ease-out; }
+}
+
+@keyframes document-filter-in {
+    from { opacity: 0; transform: translateY(0.35rem) scale(0.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media print {
+    .ui-workspace { max-width: none; padding: 0; }
+    #workspace-sidebar, #workspace-sidebar ~ div > header, .no-print { display: none !important; }
+    #workspace-sidebar ~ div { padding: 0; }
+}

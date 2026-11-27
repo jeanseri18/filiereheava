@@ -32,6 +32,7 @@ class AttestationCongeController extends Controller
     {
         // Récupérer les demandes de congé validées
         $demandes = DemandeDepartConges::with('user')
+            ->whereHas('user')
             ->where('avis_superieur', true)
             ->whereDoesntHave('attestationConge')
             ->get();

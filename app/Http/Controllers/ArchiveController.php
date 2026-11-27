@@ -5,83 +5,82 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Document;
 use App\Models\Archive;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 class ArchiveController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Document::query();
-    
-        // Ajout des filtres dynamiques
+        $query = Document::query()->with('typeLabel')->withCount('files');
+        $statuses = [Document::STATUS_AVAILABLE, Document::STATUS_ARCHIVED];
+
         if ($request->filled('nom')) {
             $query->where('nom', 'like', '%' . $request->input('nom') . '%');
         }
-    
-      /*  if ($request->filled('type_doc')) {
-            $query->where('type_doc', $request->input('type_doc'));
-        }*/
-    
+
         if ($request->filled('type_share')) {
             $query->where('type_share', $request->input('type_share'));
         }
     
-        if ($request->filled('status')) {
+        if (in_array($request->input('status'), $statuses, true)) {
             $query->where('status', $request->input('status'));
         }
     
         $documents = $query->paginate(10);
     
-        $typesDoc = ['document', 'courrier entrant', 'courrier sortant'];
         $typesShare = ['public', 'privé', 'groupe'];
-        $statuses = ['ajouté', 'soumis', 'en attente', 'validé', 'rejeté', 'archivé'];
-    
-        return view('archives.index', compact('documents', 'typesDoc', 'typesShare', 'statuses'));
+
+        return view('archives.index', compact('documents', 'typesShare', 'statuses'));
     }
     
     public function unarchiveDocument($id)
     {
-        $document = Document::findOrFail($id);
-    
-        if ($document->status === 'archivé') {
-            $document->status = $document->oldstatus;  // Remplacez par l'état qui convient
-            $document->save();
-    
-            // Supprimer l'archive associée si nécessaire
-            $archive = Archive::where('id_document', $document->id)->first();
-            if ($archive) {
-                $archive->delete();
+        DB::transaction(function () use ($id) {
+            $document = Document::query()->lockForUpdate()->findOrFail($id);
+            Gate::authorize('update', $document);
+
+            if ($document->isArchived()) {
+                $document->update(['status' => Document::STATUS_AVAILABLE]);
+                Archive::query()->where('id_document', $document->id)->delete();
             }
-        }
-    
-        return redirect()->route('archives.index')->with('success', 'Document désarchivé avec succès.');
+        });
+
+        return redirect()->route('archives.index')->with('success', 'Dossier désarchivé.');
     }
     
     public function archiveDocument($id)
     {
-        $document = Document::findOrFail($id);
+        DB::transaction(function () use ($id) {
+            $document = Document::query()->lockForUpdate()->findOrFail($id);
+            Gate::authorize('update', $document);
 
-        if ($document->status !== 'archivé') {
-            $document->oldstatus= $document->status;
+            if ($document->isArchived()) {
+                return;
+            }
 
-            $document->status = 'archivé';
-            $document->save();
-
-            Archive::create([
-                'id_document' => $document->id,
+            $document->update(['status' => Document::STATUS_ARCHIVED]);
+            Archive::firstOrCreate(['id_document' => $document->id], [
                 'archived_by' => auth()->id(),
                 'archive_date' => now(),
             ]);
-        }
+        });
 
-        return redirect()->route('archives.index')->with('success', 'Document archivé avec succès.');
+        return redirect()->route('archives.index')->with('success', 'Dossier archivé.');
     }
 
     public function downloadDocument($id)
     {
         $document = Document::findOrFail($id);
 
-        if (file_exists(public_path($document->file_url))) {
-            return response()->download(public_path($document->file_url));
+        Gate::authorize('view', $document);
+
+        if ($file = $document->files()->first()) {
+            return redirect()->route('documents.files.show', ['document' => $document, 'file' => $file, 'download' => 1]);
+        }
+
+        if (filled($document->file_url)) {
+            return redirect()->route('documents.files.legacy', ['document' => $document, 'download' => 1]);
         }
 
         return redirect()->route('archives.index')->with('error', 'Fichier introuvable.');

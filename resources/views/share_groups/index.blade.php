@@ -1,102 +1,70 @@
 @extends('layouts.app')
+@section('title', 'Groupes de partage')
 
 @section('content')
-<div class="container">
-    <!-- En-tête -->
-    <div class="row mb-4">
-        <div class="col-md-9">
-            <h1>Groupes de Partage</h1>
+    <div class="ui-page">
+        <x-ui.page-heading title="Groupes de partage">
+            <x-slot:actions>
+                <a href="{{ route('share_groups.create') }}" class="ui-button ui-button-primary">
+                    <x-ui.icon name="plus" class="size-4" /> Créer un groupe
+                </a>
+            </x-slot:actions>
+        </x-ui.page-heading>
+        <x-ui.feedback />
+
+        <form method="GET" action="{{ route('share_groups.index') }}" role="search"
+            class="ui-card flex flex-wrap items-center gap-2 p-4 sm:px-5" aria-label="Recherche de groupes">
+            <div class="relative min-w-44 flex-1 sm:max-w-sm">
+                <label for="group-search" class="sr-only">Nom du groupe</label>
+                <x-ui.icon name="search" class="pointer-events-none absolute inset-y-0 left-3 my-auto size-4 text-muted" />
+                <input type="search" id="group-search" name="search" class="ui-input pl-9"
+                    value="{{ $search }}" maxlength="255" placeholder="Rechercher un groupe">
+            </div>
+            <button type="submit" class="ui-button ui-button-secondary">Rechercher</button>
+            @if ($search !== '')
+                <a href="{{ route('share_groups.index') }}" class="ui-button ui-button-secondary">Effacer</a>
+            @endif
+            <p class="w-full text-sm font-medium text-muted sm:ml-auto sm:w-auto">
+                {{ $groups->total() }} {{ $groups->total() === 1 ? 'groupe' : 'groupes' }}
+            </p>
+        </form>
+
+        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            @forelse ($groups as $group)
+                <article class="ui-card flex flex-col overflow-hidden transition-colors hover:border-brand-300">
+                    <div class="flex flex-1 items-start gap-3.5 p-5">
+                        <span class="ui-icon-box size-11"><x-ui.icon name="users" class="size-5" /></span>
+                        <div class="min-w-0">
+                            <h2 class="wrap-break-word text-base">{{ $group->nom }}</h2>
+                            <p class="mt-1 text-sm text-muted">
+                                {{ $group->members_count }} {{ $group->members_count === 1 ? 'membre' : 'membres' }}
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5">
+                        <div class="flex items-center" aria-hidden="true">
+                            @foreach ($group->members as $member)
+                                <x-ui.avatar :name="$member->nom" :src="$member->profilePhotoUrl()"
+                                    class="size-8 text-xs ring-2 ring-white not-first:-ml-2" />
+                            @endforeach
+                            @if ($group->members_count > $group->members->count())
+                                <span class="-ml-2 grid size-8 place-items-center rounded-full bg-slate-100 text-xs font-semibold text-ink ring-2 ring-white">
+                                    +{{ $group->members_count - $group->members->count() }}
+                                </span>
+                            @endif
+                        </div>
+                        <a href="{{ route('share_groups.show', $group) }}" class="ui-button ui-button-secondary ui-button-small ml-auto"
+                            aria-label="Voir les membres du groupe {{ $group->nom }}">
+                            Voir les membres <x-ui.icon name="arrow-right" class="size-4" />
+                        </a>
+                    </div>
+                </article>
+            @empty
+                <div class="ui-card col-span-full">
+                    <x-ui.empty-state icon="users" :title="$search !== '' ? 'Aucun groupe trouvé' : 'Aucun groupe de partage'" />
+                </div>
+            @endforelse
         </div>
-        <div class="col-md-3 text-end">
-            <a href="{{ route('share_groups.create') }}" class="btn btn-success">
-                <i class="bi bi-plus-circle me-2"></i>Créer un Groupe
-            </a>
-        </div>
+        {{ $groups->onEachSide(1)->links('documents.pagination', ['entryName' => 'groupes']) }}
     </div>
-
-    <!-- Tableau des groupes -->
-    <div class="card custom-card">
-        <div class="card-body">
-            <table id="Table" class="table table-bordered table-striped">
-                <thead class="table-success">
-                    <tr>
-                        <th>#</th>
-                        <th>Nom</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($groups as $group)
-                    <tr>
-                        <td width=10%>{{ $group->id }}</td>
-                        <td><i class="bi bi-people-fill"></i> {{ $group->nom }}</td>
-                        <td width=20%>
-                            <a href="{{ route('share_groups.show', $group->id) }}" class="btn btn-info btn-sm">
-                                <i class="bi bi-eye me-1"></i>Détails
-                            </a>
-                        </td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
-
-<!-- Styles personnalisés -->
-<style>
-    .custom-card {
-        border: 2px dashed #038C4F; /* Bordure avec traits */
-        border-radius: 8px; /* Coins arrondis */
-        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* Légère ombre */
-        transition: transform 0.2s, box-shadow 0.2s;
-    }
-
-    .custom-card:hover {
-        transform: translateY(-5px); /* Animation au survol */
-        box-shadow: 0 6px 12px rgba(0, 0, 0, 0.2); /* Ombre plus marquée */
-    }
-
-    .table-bordered th, .table-bordered td {
-        border: 1px dashed #ddd; /* Bordure en traits pour le tableau */
-    }
-
-    .btn-success {
-        background-color: #038C4F;
-        border-color: #038C4F;
-    }
-
-    .btn-success:hover {
-        background-color: #026838;
-        border-color: #026838;
-    }
-</style>
 @endsection
-
-@push('styles')
-<link
-    href="https://cdn.datatables.net/v/bs5/jq-3.7.0/jszip-3.10.1/dt-2.1.8/b-3.2.0/b-colvis-3.2.0/b-html5-3.2.0/b-print-3.2.0/r-3.0.3/datatables.min.css"
-    rel="stylesheet">
-@endpush
-
-@push('scripts')
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
-<script
-    src="https://cdn.datatables.net/v/bs5/jq-3.7.0/jszip-3.10.1/dt-2.1.8/b-3.2.0/b-colvis-3.2.0/b-html5-3.2.0/b-print-3.2.0/r-3.0.3/datatables.min.js">
-</script>
-<script>
-$(document).ready(function() {
-    $('#Table').DataTable({
-        responsive: true,
-        dom: 'Bfrtip',
-        buttons: [
-            'copy', 'csv', 'excel', 'pdf', 'print', 'colvis'
-        ],
-        language: {
-            url: "https://cdn.datatables.net/plug-ins/1.13.6/i18n/fr-FR.json"
-        }
-    });
-});
-</script>
-@endpush

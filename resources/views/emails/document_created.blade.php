@@ -66,7 +66,7 @@
                 <li><strong>Type :</strong> {{ $document->type_doc }}</li>
                 <li><strong>Créé par :</strong> {{ $creator->nom }}</li>
                 <li><strong>Date de création :</strong> {{ $document->created_at->format('d/m/Y à H:i') }}</li>
-                <li><strong>Statut :</strong> {{ $document->status }}</li>
+                <li><strong>Statut :</strong> {{ $document->isArchived() ? 'Archivé' : 'Disponible' }}</li>
             </ul>
         </div>
         

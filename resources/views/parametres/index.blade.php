@@ -1,217 +1,109 @@
 @extends('layouts.app')
-
-@section('title', 'Profil Utilisateur')
+@section('title', 'Mon profil')
 
 @section('content')
-<div class="container">
+    @php($photo = $user->profilePhotoUrl())
 
+    <div class="ui-page mx-auto max-w-6xl">
+        <x-ui.page-heading title="Mon profil" />
+        <x-ui.feedback />
 
-  
+        <section aria-labelledby="employee-name" class="overflow-hidden rounded-2xl bg-linear-to-br from-brand-900 via-brand-800 to-brand-700 text-white">
+            <form action="{{ route('profile.updatePhoto') }}" method="POST" enctype="multipart/form-data"
+                x-data="profilePhoto" x-on:submit="saving = true"
+                class="flex flex-col gap-6 p-5 sm:p-7 lg:gap-8 xl:flex-row xl:items-center xl:justify-between">
+                @csrf
+                <x-ui.profile-identity :employee="$user" :photo="$photo">
+                    <x-slot:preview>
+                        <img x-cloak x-show="preview" x-bind:src="preview || null" alt="Aperçu de la nouvelle photo"
+                            class="absolute inset-0 size-full object-cover">
+                    </x-slot:preview>
+                </x-ui.profile-identity>
 
-    <div class=" text-center  card custom-card">
-
-    @if(session('success'))
-        <div class="alert alert-success mt-3">
-            {{ session('success') }}
-        </div>
-    @endif
-
-    <div class="position-relative d-inline-block mt-4">
-        <!-- Affiche la photo de profil -->
-        @if(Auth::user()->file_url)
-            <img src="{{ asset('storage/' . Auth::user()->file_url) }}" 
-                 alt="Photo de profil" 
-                 class="rounded-circle" 
-                 style="width: 150px; height: 150px; object-fit: cover;">
-        @else
-            <!-- Si aucune photo n'est définie, une photo par défaut -->
-            <i class="bi bi-person-circle " class="rounded-circle" 
-
-                 style="font-size: 120px;color:green"></i>
-        @endif
-<br>
-        <!-- Icône pour modifier -->
-        <button class="btn btn-success mt-3" id="change-photo-btn" onclick="document.getElementById('photo-input').click();">
-            <i class="bi bi-pencil-square"></i> Modifier
-        </button>
-    </div>
-
-    <!-- Formulaire pour envoyer la photo -->
-    <form action="{{ route('profile.updatePhoto') }}" method="POST" enctype="multipart/form-data" style="display: none;">
-        @csrf
-        <input type="file" name="photo" id="photo-input" class="d-none" accept="image/*" 
-               onchange="this.form.submit();">
-    </form>
-</div>
-<br>
-    <div class="row">
-        {{-- Section : Informations sur le compte --}}
-        <!--div class="col-md-12">
-            <div class="card">
-                <div class="mb-3">
-                    <br><br>
-                    {{-- Affichage de la photo de profil --}}
-                    <div class="text-center">
-                        <label for="profile_photo_input" class="d-inline-block cursor-pointer">
-                            <img src="{{ $user->profile_photo_url ?? asset('default-profile.png') }}" 
-                                 alt="Photo de Profil" 
-                                 class="profile-photo rounded-circle" 
-                                 id="profile-photo-img" 
-                                 style="width: 150px; height: 150px; object-fit: cover; border: 3px solid #ddd;">
-                        </label>
+                <div class="min-w-0 shrink-0 space-y-2 xl:w-69">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="relative" x-bind:hidden="Boolean(preview)">
+                            <input id="profile-photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp"
+                                aria-describedby="profile-photo-help profile-photo-error" x-on:change="select($el)"
+                                x-ref="input" class="peer sr-only" required>
+                            <label for="profile-photo"
+                                class="ui-button cursor-pointer bg-white text-brand-950 hover:bg-brand-50 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-white">
+                                <x-ui.icon name="edit" class="size-4" /> {{ $photo ? 'Changer la photo' : 'Ajouter une photo' }}
+                            </label>
+                        </div>
+                        <button x-cloak x-bind:hidden="! preview" x-ref="save" x-bind:disabled="saving" type="submit"
+                            class="ui-button border-white/70 text-white hover:bg-white/15">Enregistrer la photo</button>
+                        <button x-cloak x-bind:hidden="! preview" x-bind:disabled="saving" x-on:click="reset()" type="button"
+                            class="ui-button text-white hover:bg-white/15">Annuler</button>
+                        <noscript><button type="submit" class="ui-button border-white/70 text-white">Enregistrer la photo</button></noscript>
                     </div>
-                    <input type="file" class="form-control mt-2 d-none" id="profile_photo_input" name="profile_photo"><br><br>
+                    <p id="profile-photo-help" class="text-xs text-white">JPG, PNG ou WebP, 2 Mo maximum.</p>
+                    <p id="profile-photo-error" role="status" class="text-sm font-medium text-white" x-cloak x-show="error" x-text="error"></p>
                 </div>
-            </div>
-            <br><br>
-        </div-->
+            </form>
+        </section>
 
-        {{-- Section : Informations utilisateur --}}
-        <div class="col-md-6">
-            <div class="card custom-card">
-                <div class="card-header">
-                    <h5>Informations sur le compte</h5>
-                </div>
-                <div class="card-body">
-                    <form action="{{ route('profile.update') }}" method="POST" enctype="multipart/form-data">
+        <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <div class="grid min-w-0 gap-5">
+                @include('users.profile.professional', ['employee' => $user])
+
+                <section class="ui-card" aria-labelledby="account-info">
+                    <div class="ui-section-head flex items-center gap-2.5">
+                        <x-ui.icon name="person" class="size-5 text-brand-800" />
+                        <h2 id="account-info" class="text-base">Informations du compte</h2>
+                    </div>
+                    <form action="{{ route('profile.update') }}" method="POST" class="ui-pane">
                         @csrf
                         @method('PUT')
-
-                        {{-- Nom complet --}}
-                        <div class="mb-3">
-                            <label for="full_name" class="form-label">Nom et Prénom</label>
-                            <input type="text" class="form-control" id="full_name" name="full_name" value="{{ old('full_name', $user->nom ?? '') }}" required>
+                        <div>
+                            <label for="full_name" class="ui-label">Nom complet</label>
+                            <input type="text" id="full_name" name="full_name" autocomplete="name" class="ui-input"
+                                value="{{ old('full_name', $user->nom) }}" maxlength="255" required @if ($errors->has('full_name')) aria-invalid="true" @endif>
                         </div>
-
-                        {{-- Rôle --}}
-                        <div class="mb-3">
-                            <label for="role" class="form-label">Rôle</label>
-                            <select class="form-select" id="role" name="role" required>
-                                <option value="user" {{ old('role', $user->role ?? '') == 'user' ? 'selected' : '' }}>Utilisateur</option>
-                                <option value="admin" {{ old('role', $user->role ?? '') == 'admin' ? 'selected' : '' }}>Administrateur</option>
-                            </select>
+                        <div class="ui-form-actions">
+                            <button type="submit" class="ui-button ui-button-primary">Enregistrer le nom</button>
                         </div>
-
-                        {{-- Service --}}
-                        <div class="mb-3">
-                            <label for="service" class="form-label">Service</label>
-                            <input type="text" class="form-control" id="service" name="service" value="{{ old('service', $user->id_service ?? '') }}" required>
-                        </div>
-
-                        {{-- Direction --}}
-                        <div class="mb-3">
-                            <label for="direction" class="form-label">Direction</label>
-                            <input type="text" class="form-control" id="direction" name="direction" value="{{ old('direction', $user->status ?? '') }}" required>
-                        </div>
-
-                        {{-- Bouton de validation --}}
-                        <button type="submit" class="btn btn-success">Enregistrer les informations</button>
                     </form>
-                </div>
+                </section>
             </div>
-        </div>
 
-        {{-- Section : Modification du mot de passe --}}
-        <div class="col-md-6">
-            <div class="card custom-card">
-                <div class="card-header">
-                    <h5>Modification du mot de passe</h5>
-                </div>
-                <div class="card-body">
-                    <form action="{{ route('profile.updatePassword') }}" method="POST">
+            <div class="grid min-w-0 gap-5">
+                @include('users.profile.access', ['employee' => $user])
+
+                <section class="ui-card" aria-labelledby="account-password">
+                    <div class="ui-section-head flex items-center gap-2.5">
+                        <x-ui.icon name="lock" class="size-5 text-brand-800" />
+                        <h2 id="account-password" class="text-base">Mot de passe</h2>
+                    </div>
+                    <form action="{{ route('profile.updatePassword') }}" method="POST" class="ui-pane">
                         @csrf
                         @method('PUT')
-
-                        {{-- Mot de passe actuel --}}
-                        <div class="mb-3">
-                            <label for="current_password" class="form-label">Mot de Passe Actuel</label>
-                            <input type="password" class="form-control" id="current_password" name="current_password" required>
+                        @foreach ([
+                            ['current_password', 'Mot de passe actuel', 'current-password', 'le mot de passe actuel'],
+                            ['password', 'Nouveau mot de passe', 'new-password', 'le nouveau mot de passe'],
+                            ['password_confirmation', 'Confirmer le nouveau mot de passe', 'new-password', 'la confirmation du mot de passe'],
+                        ] as [$field, $label, $autocomplete, $toggleLabel])
+                            <div x-data="{ visible: false }">
+                                <label for="{{ $field }}" class="ui-label">{{ $label }}</label>
+                                <div class="relative">
+                                    <input type="password" x-bind:type="visible ? 'text' : 'password'" id="{{ $field }}" name="{{ $field }}"
+                                        autocomplete="{{ $autocomplete }}" class="ui-input pr-12" required
+                                        @if ($errors->has($field)) aria-invalid="true" @endif>
+                                    <button type="button" x-cloak x-on:click="visible = ! visible" x-bind:aria-pressed="visible"
+                                        aria-label="Afficher {{ $toggleLabel }}" aria-controls="{{ $field }}"
+                                        class="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg text-muted hover:text-ink">
+                                        <span x-show="! visible"><x-ui.icon name="eye" class="size-4" /></span>
+                                        <span x-show="visible"><x-ui.icon name="eye-off" class="size-4" /></span>
+                                    </button>
+                                </div>
+                            </div>
+                        @endforeach
+                        <div class="ui-form-actions">
+                            <button type="submit" class="ui-button ui-button-primary">Modifier le mot de passe</button>
                         </div>
-
-                        {{-- Nouveau mot de passe --}}
-                        <div class="mb-3">
-                            <label for="password" class="form-label">Nouveau Mot de Passe</label>
-                            <input type="password" class="form-control" id="password" name="password" required>
-                        </div>
-
-                        {{-- Confirmation du nouveau mot de passe --}}
-                        <div class="mb-3">
-                            <label for="password_confirmation" class="form-label">Confirmer le Nouveau Mot de Passe</label>
-                            <input type="password" class="form-control" id="password_confirmation" name="password_confirmation" required>
-                        </div>
-
-                        {{-- Bouton de validation --}}
-                        <button type="submit" class="btn btn-danger">Modifier le mot de passe</button>
                     </form>
-                </div>
+                </section>
             </div>
         </div>
     </div>
-</div>
-<style>
-    .custom-card {
-        border: 2px dashed #038C4F; /* Bordure en traits */
-        border-radius: 8px; /* Coins arrondis */
-        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* Légère ombre */
-        padding: 20px;
-        background-color: #038C4E07;
-        transition: transform 0.2s, box-shadow 0.2s;
-    }
-
-    .custom-card:hover {
-        transform: translateY(-5px); /* Effet de survol */
-        box-shadow: 0 6px 12px rgba(0, 0, 0, 0.2);
-    }
-
-    .btn-success {
-        background-color: #038C4F;
-        border-color: #038C4F;
-    }
-
-    .btn-success:hover {
-        background-color: #026838;
-        border-color: #026838;
-    }
-
-    .form-label {
-        font-weight: bold;
-        color: #333;
-    }
-
-    .form-control {
-        border: 1px solid #ddd;
-        border-radius: 5px;
-    }
-
-    .form-control:focus {
-        border-color: #038C4F;
-        box-shadow: 0 0 5px rgba(3, 140, 79, 0.5);
-    }
-</style>
 @endsection
-
-@push('scripts')
-<script>
-    // Script pour changer la photo de profil en cliquant dessus
-    const profilePhotoInput = document.getElementById('profile_photo_input');
-    const profilePhotoLabel = document.querySelector('label[for="profile_photo_input"]');
-    const profilePhotoImage = document.getElementById('profile-photo-img');
-
-    // Lorsque l'utilisateur clique sur l'image, on déclenche le champ de fichier
-    profilePhotoLabel.addEventListener('click', function() {
-        profilePhotoInput.click();
-    });
-
-    // Lorsque l'utilisateur sélectionne un fichier, on met à jour l'image
-    profilePhotoInput.addEventListener('change', function(event) {
-        const file = event.target.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                profilePhotoImage.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
-        }
-    });
-</script>
-@endpush

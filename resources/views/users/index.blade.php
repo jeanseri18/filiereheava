@@ -1,129 +1,80 @@
 @extends('layouts.app')
+@section('title', 'Utilisateurs')
 
 @section('content')
-<div class="container-fluid">
-<div class="row align-items-center">
-                <div class="col-md-9">
-                    <h3 class="mb-0">Liste des Utilisateurs</h3>
-                </div>
-                <div class="col-md-3 text-end">
-                    <a href="{{ route('users.create') }}" class="btn btn-success">
-                        <i class="fas fa-user-plus"></i> Ajouter un Utilisateur
-                    </a>
-                </div>
-            </div><br>
+    <div class="ui-page">
+        <x-ui.page-heading title="Utilisateurs">
+            <x-slot:actions>
+                <a href="{{ route('users.create') }}" class="ui-button ui-button-primary">
+                    <x-ui.icon name="plus" class="size-4" /> Ajouter un utilisateur
+                </a>
+            </x-slot:actions>
+        </x-ui.page-heading>
+        <x-ui.feedback />
 
-            @if ($errors->any())
-        <div class="alert alert-danger">
-            <ul>
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-    @if(session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
-    @endif
-    <div class="card custom-card">
-     
-        <div class="card-body">
-        <table id="Table" class="table table-bordered table-striped custom-table">
-                    <thead class="table-success">
-                        <tr>
-                        <th>ID</th>
-                        <th>Nom</th>
-                        <th>Email</th>
-                        <th>Rôle</th>
-                        <th>Permission</th>
-                        <th>Service</th>
-                        <th>Statut</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($users as $user)
-                        <tr>
-                            <td>{{ $user->id }}</td>
-                            <td>{{ $user->nom }}</td>
-                            <td>{{ $user->email }}</td>
-                            <td>{{ $user->role }}</td>
-                            <td>{{ $user->permissionrh }}</td>
-                            <td>{{ $user->service->nom ?? 'Aucun' }}</td>
-                            <td>
-                                <span class="badge {{ $user->status == 'Actif' ? 'bg-success' : 'bg-secondary' }}">
-                                    {{ $user->status }}
-                                </span>
-                            </td>
-                            <td>
-                                <a href="{{ route('users.edit', $user->id) }}" class="btn btn-warning btn-sm">
-                                    <i class="fas fa-edit"></i> Modifier
-                                </a>
-                                <form action="{{ route('users.destroy', $user->id) }}" method="POST" style="display: inline;">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Êtes-vous sûr ?')">
-                                        <i class="fas fa-trash"></i> Supprimer
-                                    </button>
-                                </form>
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
+        <section class="ui-card" aria-labelledby="user-directory">
+            <div class="ui-section-head flex items-center gap-3">
+                <span class="ui-icon-box size-9"><x-ui.icon name="users" class="size-4" /></span>
+                <h2 id="user-directory" class="text-base">Répertoire des utilisateurs</h2>
+            </div>
+            <div class="p-3.5 sm:p-5">
+                <x-ui.data-table>
+                    <table class="ui-table min-w-[65rem]">
+                        <thead>
+                            <tr>
+                                <th scope="col">Nom</th>
+                                <th scope="col">E-mail</th>
+                                <th scope="col">Rôle</th>
+                                <th scope="col">Permission RH</th>
+                                <th scope="col">Service ou département</th>
+                                <th scope="col">Statut</th>
+                                <th scope="col">ID</th>
+                                <th scope="col">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($users as $employee)
+                                <tr>
+                                    <td class="min-w-43">
+                                        <a href="{{ route('users.show', $employee) }}" class="flex items-center gap-2.5 text-brand-800 hover:underline"
+                                            aria-label="Voir le profil de {{ $employee->nom }}" title="Voir le profil">
+                                            <x-ui.avatar :name="$employee->nom" :src="$employee->profilePhotoUrl()" class="size-9 text-sm" />
+                                            <span class="wrap-break-word font-semibold">{{ $employee->nom }}</span>
+                                        </a>
+                                    </td>
+                                    <td><span class="wrap-break-word text-muted">{{ $employee->email }}</span></td>
+                                    <td>{{ $employee->roleLabel() }}</td>
+                                    <td>{{ $employee->hrPermissionLabel() }}</td>
+                                    <td class="min-w-36">{{ $employee->service?->nom ?? 'Non renseigné' }}</td>
+                                    <td>
+                                        <span class="ui-badge {{ $employee->status === 'actif' ? 'ui-badge-success' : 'ui-badge-neutral' }}">
+                                            {{ $employee->status === 'actif' ? 'Actif' : 'Inactif' }}
+                                        </span>
+                                    </td>
+                                    <td class="tabular-nums text-muted">{{ $employee->id }}</td>
+                                    <td>
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <a href="{{ route('users.edit', $employee) }}" class="ui-button ui-button-secondary ui-button-small"
+                                                aria-label="Modifier le compte de {{ $employee->nom }}" title="Modifier le compte">
+                                                <x-ui.icon name="edit" class="size-4" />
+                                            </a>
+                                            <form action="{{ route('users.destroy', $employee) }}" method="POST"
+                                                onsubmit="return confirm('Supprimer définitivement ce compte ?')">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="ui-button ui-button-danger ui-button-small"
+                                                    aria-label="Supprimer le compte de {{ $employee->nom }}" title="Supprimer le compte">
+                                                    <x-ui.icon name="trash" class="size-4" />
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </x-ui.data-table>
+            </div>
+        </section>
     </div>
-</div>
-<style>
-    .custom-card {
-        border: 2px dashed #038C4F; /* Bordure avec traits */
-        border-radius: 8px; /* Coins arrondis */
-        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* Légère ombre */
-        transition: transform 0.2s, box-shadow 0.2s;
-    }
-
-    .custom-card:hover {
-        transform: translateY(-5px); /* Animation au survol */
-        box-shadow: 0 6px 12px rgba(0, 0, 0, 0.2); /* Ombre plus marquée */
-    }
-
-    .table-bordered th, .table-bordered td {
-        border: 1px dashed #ddd; /* Bordure en traits pour le tableau */
-    }
-
-    .btn-success {
-        background-color: #038C4F;
-        border-color: #038C4F;
-    }
-
-    .btn-success:hover {
-        background-color: #026838;
-        border-color: #026838;
-    }
-</style>
 @endsection
-
-@push('styles')
-<link href="https://cdn.datatables.net/v/bs5/jq-3.7.0/jszip-3.10.1/dt-2.1.8/b-3.2.0/b-colvis-3.2.0/b-html5-3.2.0/b-print-3.2.0/r-3.0.3/datatables.min.css" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-@endpush
-
-@push('scripts')
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
-<script src="https://cdn.datatables.net/v/bs5/jq-3.7.0/jszip-3.10.1/dt-2.1.8/b-3.2.0/b-colvis-3.2.0/b-html5-3.2.0/b-print-3.2.0/r-3.0.3/datatables.min.js"></script>
-<script>
-    $(document).ready(function () {
-        $('#Table').DataTable({
-            responsive: true,
-            dom: 'Bfrtip',
-            buttons: [
-                'copy', 'csv', 'excel', 'pdf', 'print', 'colvis'
-            ],
-            language: {
-                url: "https://cdn.datatables.net/plug-ins/1.13.6/i18n/fr-FR.json"
-            }
-        });
-    });
-</script>
-@endpush

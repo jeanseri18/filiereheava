@@ -1,80 +1,103 @@
-<div class="form-group mb-3">
-    <label for="nom">Nom</label>
-    <input type="text" name="nom" id="nom" class="form-control" value="{{ old('nom', $user->nom ?? '') }}" required>
-</div>
-<div class="form-group mb-3">
-    <label for="email">Email</label>
-    <input type="email" name="email" id="email" class="form-control" value="{{ old('email', $user->email ?? '') }}"
-        required>
-</div>
-<div class="form-group mb-3">
-                    <label for="matricule" class="form-label">Matricule</label>
-                    <input type="text" class="form-control" id="matricule" name="matricule"  value="{{ old('matricule', $user->matricule ?? '') }}">
-                </div>
-                <div class="form-group mb-3">
-                    <label for="fonction" class="form-label">Fonction</label>
-                    <input type="text" class="form-control" id="fonction" name="fonction"  value="{{ old('fonction', $user->fonction ?? '') }}">
-                </div>
-<div class="form-group mb-3">
-                    <label for="numcnps" class="form-label">num cnps/ num de paie</label>
-                    <input type="text" class="form-control" id="numcnps" name="numcnps"  value="{{ old('numcnps', $user->numcnps ?? '') }}">
-                </div>
-                <div class="form-group mb-3">
-    <label for="role">Rôle</label>
-    <select name="role" id="role" class="form-control" required>
-        <option value="">Sélectionner un rôle</option>
-        <option value="admin" {{ old('role', $user->role ?? '') == 'admin' ? 'selected' : '' }}>Administrateur</option>
-        <option value="user" {{ old('role', $user->role ?? '') == 'user' ? 'selected' : '' }}>Utilisateur</option>
-        <option value="manager" {{ old('role', $user->role ?? '') == 'manager' ? 'selected' : '' }}>Responsable</option>
-        <option value="vise" {{ old('role', $user->role ?? '') == 'vise' ? 'selected' : '' }}>Vice-président</option>
-        <option value="directeurexecutif" {{ old('role', $user->role ?? '') == 'directeurexecutif' ? 'selected' : '' }}>Directeur exécutif</option>
-        <option value="pca" {{ old('role', $user->role ?? '') == 'pca' ? 'selected' : '' }}>PCA</option>
-        <option value="secretariat" {{ old('role', $user->role ?? '') == 'secretariat' ? 'selected' : '' }}>Secrétariat</option>
-    </select>
-</div>
+@php
+    $editing = $user !== null;
+    $back = $editing ? route('users.show', $user) : route('users.index');
+@endphp
 
-<div class="mb-3">
-    <label for="permissionrh" class="form-label">Permission RH</label>
-    <select class="form-select" id="permissionrh" name="permissionrh" required>
-        <option value="rh" {{ old('permissionrh', $user->permissionrh ?? '') == 'rh' ? 'selected' : '' }}>rh </option>
-        <option value="demandeur" {{ old('permissionrh', $user->permissionrh ?? '') == 'demandeur' ? 'selected' : '' }}>
-            demandeur</option>
-        <option value="valideur" {{ old('permissionrh', $user->permissionrh ?? '') == 'valideur' ? 'selected' : '' }}>
-            valideur </option>
-        <option value="superieur" {{ old('permissionrh', $user->permissionrh ?? '') == 'superieur' ? 'selected' : '' }}>
-            Superieur </option>
+<div class="ui-form-page">
+    <x-ui.page-heading :title="$editing ? 'Modifier le compte' : 'Ajouter un utilisateur'"
+        :back-href="$back" :back-label="$editing ? 'Retour au profil' : 'Utilisateurs'" />
+    <x-ui.feedback />
 
-    </select>
-</div>
-<div class="form-group mb-3">
-    <label for="id_service">Service</label>
-    <select name="id_service" id="id_service" class="form-control" required>
-        @foreach($services as $service)
-        <option value="{{ $service->id }}"
-            {{ old('id_service', $user->id_service ?? '') == $service->id ? 'selected' : '' }}>{{ $service->nom }}
-        </option>
-        @endforeach
-    </select>
-</div>
-<div class="form-group mb-3">
-    <label for="is_validator">Validateur</label>
-    <input type="checkbox" name="is_validator" id="is_validator" value="1"
-        {{ old('is_validator', $user->is_validator ?? false) ? 'checked' : '' }}>
-</div>
-<div class="form-group mb-3">
-    <label for="status">Statut</label>
-    <select name="status" id="status" class="form-control" required>
-        <option value="actif" {{ old('status', $user->status ?? '') == 'actif' ? 'selected' : '' }}>Actif</option>
-        <option value="inactif" {{ old('status', $user->status ?? '') == 'inactif' ? 'selected' : '' }}>Inactif</option>
-    </select>
-</div>
+    <form method="POST" action="{{ $editing ? route('users.update', $user) : route('users.store') }}" class="space-y-4">
+        @csrf
+        @if ($editing)
+            @method('PUT')
+        @endif
 
-<!-- Champ Mot de passe visible uniquement lors de la création -->
-@if (!$user)
-<div class="form-group mb-3">
-    <label for="password">Mot de passe</label>
-    <input type="password" name="password" id="password" class="form-control" required>
+        <section class="ui-card" aria-labelledby="user-identity">
+            <div class="ui-section-head flex items-center gap-2">
+                <x-ui.icon name="person" class="size-5 text-brand-800" />
+                <h2 id="user-identity" class="text-base">Identité</h2>
+            </div>
+            <div class="grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
+                @foreach ([['nom', 'Nom complet', 'text', 'name'], ['email', 'E-mail', 'email', 'email']] as [$field, $label, $type, $autocomplete])
+                    <div>
+                        <label for="{{ $field }}" class="ui-label">{{ $label }}</label>
+                        <input type="{{ $type }}" name="{{ $field }}" id="{{ $field }}" class="ui-input"
+                            value="{{ old($field, $user?->{$field}) }}" autocomplete="{{ $autocomplete }}" maxlength="255" required>
+                    </div>
+                @endforeach
+                @unless ($editing)
+                    <div>
+                        <label for="password" class="ui-label">Mot de passe</label>
+                        <input type="password" name="password" id="password" class="ui-input"
+                            autocomplete="new-password" minlength="8" aria-describedby="password-help" required>
+                        <p id="password-help" class="mt-1.5 text-xs text-muted">Au moins 8 caractères.</p>
+                    </div>
+                @endunless
+            </div>
+        </section>
+
+        <section class="ui-card" aria-labelledby="user-employment">
+            <div class="ui-section-head flex items-center gap-2">
+                <x-ui.icon name="building" class="size-5 text-brand-800" />
+                <h2 id="user-employment" class="text-base">Informations professionnelles</h2>
+            </div>
+            <div class="grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
+                <div>
+                    <label for="id_service" class="ui-label">Service ou département</label>
+                    <select name="id_service" id="id_service" class="ui-input" required>
+                        <option value="">Choisir</option>
+                        @foreach ($services as $service)
+                            <option value="{{ $service->id }}" @selected(old('id_service', $user?->id_service) == $service->id)>{{ $service->nom }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                @foreach (['fonction' => 'Fonction', 'matricule' => 'Matricule', 'numcnps' => 'N° CNPS / N° de paie'] as $field => $label)
+                    <div>
+                        <label for="{{ $field }}" class="ui-label">{{ $label }}</label>
+                        <input type="text" name="{{ $field }}" id="{{ $field }}" class="ui-input"
+                            value="{{ old($field, $user?->{$field}) }}" maxlength="255" @required(! $editing)>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+
+        <section class="ui-card" aria-labelledby="user-access">
+            <div class="ui-section-head flex items-center gap-2">
+                <x-ui.icon name="settings" class="size-5 text-brand-800" />
+                <h2 id="user-access" class="text-base">Droits d’accès</h2>
+            </div>
+            <div class="grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
+                @foreach ([
+                    ['role', 'Rôle', \App\Models\User::ROLE_LABELS],
+                    ['permissionrh', 'Permission RH', \App\Models\User::HR_PERMISSION_LABELS],
+                    ['status', 'Statut', ['actif' => 'Actif', 'inactif' => 'Inactif']],
+                ] as [$field, $label, $choices])
+                    <div>
+                        <label for="{{ $field }}" class="ui-label">{{ $label }}</label>
+                        <select name="{{ $field }}" id="{{ $field }}" class="ui-input" required>
+                            <option value="">Choisir</option>
+                            @foreach ($choices as $value => $caption)
+                                <option value="{{ $value }}" @selected(old($field, $user?->{$field}) === $value)>{{ $caption }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endforeach
+                <label for="is_validator" class="flex items-center gap-2 self-end rounded-lg border border-line px-3 py-2.5 text-sm font-semibold">
+                    <input type="hidden" name="is_validator" value="0">
+                    <input type="checkbox" name="is_validator" id="is_validator" value="1" class="size-4"
+                        @checked(old('is_validator', $user?->is_validator))>
+                    Validateur
+                </label>
+            </div>
+        </section>
+
+        <div class="flex flex-wrap justify-end gap-2">
+            <a href="{{ $back }}" class="ui-button ui-button-secondary">Annuler</a>
+            <button type="submit" class="ui-button ui-button-primary">
+                <x-ui.icon name="check" class="size-4" /> {{ $editing ? 'Enregistrer' : 'Créer le compte' }}
+            </button>
+        </div>
+    </form>
 </div>
-@endif
-<br>
-<button type="submit" class="btn btn-success">Enregistrer</button>

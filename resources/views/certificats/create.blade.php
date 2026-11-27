@@ -1,13 +1,15 @@
 @extends('layouts.apprh')
 
+@section('title', 'Créer un certificat de travail')
+
 @section('content')
-<div class="container">
-    <div class="card custom-card">
-        <div class="card-body">
-    <h1>Créer un Certificat de Travail</h1>
+<div class="ui-form-page">
+    <x-ui.page-heading title="Créer un certificat de travail" :back-href="route('certificats.index')" back-label="Certificats de travail" />
+    <div class="ui-card">
+        <div class="ui-pane">
    <!-- Affichage des erreurs de validation -->
    @if($errors->any())
-                <div class="alert alert-danger">
+                <div class="ui-alert ui-alert-danger">
                     <ul>
                         @foreach($errors->all() as $error)
                             <li>{{ $error }}</li>
@@ -15,12 +17,12 @@
                     </ul>
                 </div>
             @endif
-    <form action="{{ route('certificats.store') }}" method="POST">
+    <form class="ui-form-fields" action="{{ route('certificats.store') }}" method="POST">
         @csrf
-        
+
         <div class="mb-3">
-            <label for="id_user" class="form-label">Utilisateur</label>
-            <select name="id_user" id="id_user" class="form-control">
+            <label for="id_user" class="ui-label">Utilisateur</label>
+            <select name="id_user" id="id_user" class="ui-input">
                 @foreach ($users as $user)
                     <option value="{{ $user->id }}">{{ $user->nom }}</option>
                 @endforeach
@@ -28,18 +30,18 @@
         </div>
 
         <div class="mb-3">
-            <label for="date_debut" class="form-label">Date de début</label>
-            <input type="date" name="date_debut" id="date_debut" class="form-control" required>
+            <label for="date_debut" class="ui-label">Date de début</label>
+            <input type="date" name="date_debut" id="date_debut" class="ui-input" required>
         </div>
 
         <div class="mb-3">
-            <label for="date_fin" class="form-label">Date de fin</label>
-            <input type="date" name="date_fin" id="date_fin" class="form-control" required>
+            <label for="date_fin" class="ui-label">Date de fin</label>
+            <input type="date" name="date_fin" id="date_fin" class="ui-input" required>
         </div>
 
         <div class="mb-3">
-            <label for="type_contrat" class="form-label">Type de contrat</label>
-            <select name="type_contrat" id="type_contrat" class="form-control">
+            <label for="type_contrat" class="ui-label">Type de contrat</label>
+            <select name="type_contrat" id="type_contrat" class="ui-input">
                 <option value="CDI">CDI</option>
                 <option value="CDD">CDD</option>
                 <option value="Autre">Autre</option>
@@ -47,52 +49,10 @@
         </div>
 
 
-        <br>
-        <button type="submit" class="btn btn-success">Enregistrer</button>
+        <button type="submit" class="ui-button ui-button-primary">Enregistrer</button>
     </form>
     </div>
     </div>
 </div>
 
-<!-- Styles personnalisés -->
-<style>
-    .custom-card {
-        border: 2px dashed #038C4F; /* Bordure en traits */
-        border-radius: 8px; /* Coins arrondis */
-        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* Légère ombre */
-        padding: 20px;
-        background-color: #f9f9f9;
-        transition: transform 0.2s, box-shadow 0.2s;
-    }
-
-    .custom-card:hover {
-        transform: translateY(-5px); /* Effet de survol */
-        box-shadow: 0 6px 12px rgba(0, 0, 0, 0.2);
-    }
-
-    .btn-success {
-        background-color: #038C4F;
-        border-color: #038C4F;
-    }
-
-    .btn-success:hover {
-        background-color: #026838;
-        border-color: #026838;
-    }
-
-    .form-label {
-        font-weight: bold;
-        color: #333;
-    }
-
-    .form-control {
-        border: 1px solid #ddd;
-        border-radius: 5px;
-    }
-
-    .form-control:focus {
-        border-color: #038C4F;
-        box-shadow: 0 0 5px rgba(3, 140, 79, 0.5);
-    }
-</style>
 @endsection

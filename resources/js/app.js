@@ -1,1 +1,20 @@
-import './bootstrap';
+import Alpine from 'alpinejs';
+import documentFilters from './document-filters.js';
+import documentLabelSelect from './document-label-select.js';
+import documentUpload from './document-upload.js';
+import groupMemberPicker from './group-member-picker.js';
+import hrDocumentForm from './hr-document-form.js';
+import profilePhoto from './profile-photo.js';
+import tableControls from './table-controls.js';
+import tabs from './tabs.js';
+
+Alpine.data('documentFilters', documentFilters);
+Alpine.data('documentLabelSelect', documentLabelSelect);
+Alpine.data('documentUpload', documentUpload);
+Alpine.data('groupMemberPicker', groupMemberPicker);
+Alpine.data('hrDocumentForm', hrDocumentForm);
+Alpine.data('profilePhoto', profilePhoto);
+Alpine.data('tableControls', tableControls);
+Alpine.data('tabs', tabs);
+window.Alpine = Alpine;
+Alpine.start();

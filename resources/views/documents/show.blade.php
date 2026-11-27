@@ -1,87 +1,130 @@
 @extends('layouts.app')
+@section('title', $document->nom)
 
 @section('content')
-<div class="card custom-card">
-    <div class="card-body">
-        <div class="container">
-            <h2>Détails du document</h2>
-            <div class="row">
-                <!-- Détails du document -->
-                <div class="col-md-6">
-                    <ul class="list-group">
-                        <li class="list-group-item"><strong>Nom : </strong>{{ $document->nom }}</li>
-                        <li class="list-group-item"><strong>Fichier : </strong><a href="{{ asset('storage/' . $document->file_url) }}" download target="_blank">Voir le fichier</a></li>
-                        <li class="list-group-item"><strong>Type de document : </strong>{{ $document->type_doc }}</li>
-                        <li class="list-group-item"><strong>Type de partage : </strong>{{ $document->type_share }}</li>
-                        <li class="list-group-item"><strong>Statut : </strong>{{ $document->status }}</li>
-                        <li class="list-group-item"><strong>Créé par : </strong>{{ $document->creator->name }}</li>
-                    </ul>
+    @php
+        $recipients = match ($document->type_share) {
+            'privé' => $document->sharedUsers->pluck('nom')->unique(),
+            'groupe' => $document->sharedGroups->pluck('nom')->unique(),
+            default => collect(),
+        };
+        $count = $document->attachmentCount();
+    @endphp
 
-                    <a href="{{ route('documents.index') }}" class="btn btn-secondary mt-3">Retour à la liste</a>
+    <div class="ui-page">
+        <x-ui.archive-entry-heading :title="$document->nom" kind="Dossier" icon="folder"
+            :back-href="route('documents.index')" back-label="Retour aux dossiers">
+            <x-slot:meta>
+                <span>{{ $count }} {{ $count === 1 ? 'fichier' : 'fichiers' }}</span>
+                <span class="rounded-md border border-white/40 px-2 py-0.5 text-xs font-semibold">{{ $document->isArchived() ? 'Archivé' : 'Disponible' }}</span>
+            </x-slot:meta>
+            @can('update', $document)
+                <x-slot:actions>
+                    <a href="{{ route('documents.edit', $document) }}" class="ui-button border-white/60 text-white hover:bg-white/15">
+                        <x-ui.icon name="edit" class="size-4" /> Modifier le dossier
+                    </a>
+                    <a href="#verser-fichiers" class="ui-button bg-white text-brand-950 hover:bg-slate-50">
+                        <x-ui.icon name="plus" class="size-4" /> Ajouter des fichiers
+                    </a>
+                </x-slot:actions>
+            @endcan
+        </x-ui.archive-entry-heading>
+        <x-ui.feedback />
+
+        <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <section id="fichiers" class="ui-card min-w-0" aria-labelledby="file-list">
+                <div class="ui-section-head flex flex-wrap items-center justify-between gap-2">
+                    <h2 id="file-list" class="text-base">Fichiers du dossier</h2>
+                    <span class="text-sm text-muted">{{ $count }} {{ $count === 1 ? 'fichier' : 'fichiers' }}</span>
                 </div>
 
-                <!-- Aperçu du fichier -->
-                <div class="col-md-6">
-                    <div class="card">
-                        @php
-                            $extension = pathinfo(Storage::url($document->file_url), PATHINFO_EXTENSION);
-                        @endphp
-
-                        @if (in_array($extension, ['pdf', 'jpg', 'jpeg', 'png']))
-                            <iframe src="{{ asset('storage/'.$document->file_url) }}" width="100%" height="400px" frameborder="0"></iframe>
-                        @elseif (in_array($extension, ['doc', 'docx', 'xlsx', 'xls']))
-                            <p>
-                                <iframe src="{{ asset('storage/'.$document->file_url) }}" width="100%" height="400px" frameborder="0"></iframe>
-                                <a href="{{ asset('storage/'.$document->file_url) }}" target="_blank">Télécharger le fichier</a>
-                            </p>
-                        @else
-                            <p>Prévisualisation non disponible pour ce type de fichier. <a href="{{ asset('storage/' .$document->file_url) }}" target="_blank">Télécharger le fichier</a></p>
+                @if ($count)
+                    <ul class="divide-y divide-line">
+                        @foreach ($document->files as $file)
+                            <li class="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-6">
+                                <div class="flex min-w-0 flex-1 items-center gap-3">
+                                    <span class="ui-icon-box size-9"><x-ui.icon name="file" class="size-4" /></span>
+                                    <div class="min-w-0">
+                                        <a href="{{ route('documents.files.detail', $file) }}"
+                                            class="wrap-break-word text-sm font-semibold hover:text-brand-800 hover:underline">{{ $file->name }}</a>
+                                        <p class="mt-0.5 text-xs text-muted">
+                                            {{ $file->extension() }} · {{ \Illuminate\Support\Number::fileSize($file->size, 1) }}
+                                        </p>
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <a href="{{ route('documents.files.detail', $file) }}" class="ui-button ui-button-secondary ui-button-small">
+                                        <x-ui.icon name="eye" class="size-4" /> Ouvrir
+                                    </a>
+                                    <a href="{{ route('documents.files.content', ['file' => $file, 'download' => 1]) }}" class="ui-button ui-button-secondary ui-button-small"
+                                        aria-label="Télécharger {{ $file->name }}" title="Télécharger">
+                                        <x-ui.icon name="download" class="size-4" />
+                                    </a>
+                                </div>
+                            </li>
+                        @endforeach
+                        @if ($document->file_url)
+                            <li class="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-6">
+                                <div class="flex min-w-0 flex-1 items-center gap-3">
+                                    <span class="ui-icon-box size-9"><x-ui.icon name="file" class="size-4" /></span>
+                                    <div class="min-w-0">
+                                        <p class="wrap-break-word text-sm font-semibold">{{ basename($document->file_url) }}</p>
+                                        <p class="mt-0.5 text-xs text-muted">{{ $legacyAvailable ? 'Fichier d’origine' : 'Fichier d’origine indisponible' }}</p>
+                                    </div>
+                                </div>
+                                @if ($legacyAvailable)
+                                    <div class="flex flex-wrap gap-2">
+                                        @if (in_array(strtolower(pathinfo($document->file_url, PATHINFO_EXTENSION)), ['pdf', 'jpg', 'jpeg', 'png'], true))
+                                            <a href="{{ route('documents.files.legacy', $document) }}" target="_blank" rel="noopener" class="ui-button ui-button-secondary ui-button-small">
+                                                <x-ui.icon name="eye" class="size-4" /> Aperçu
+                                            </a>
+                                        @endif
+                                        <a href="{{ route('documents.files.legacy', ['document' => $document, 'download' => 1]) }}" class="ui-button ui-button-secondary ui-button-small">
+                                            <x-ui.icon name="download" class="size-4" /> Télécharger
+                                        </a>
+                                    </div>
+                                @endif
+                            </li>
                         @endif
+                    </ul>
+                @else
+                    <x-ui.empty-state icon="folder" title="Ce dossier est vide" />
+                @endif
+
+                @can('update', $document)
+                    <form id="verser-fichiers" action="{{ route('documents.files.store', $document) }}" method="POST" enctype="multipart/form-data"
+                        class="scroll-mt-20 space-y-3 border-t border-line p-4 sm:px-6">
+                        @csrf
+                        <x-ui.document-upload id="additional-files" :required="true" />
+                        <p class="text-sm text-muted">Les fichiers ajoutés ici reprennent les étiquettes du dossier.</p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="submit" class="ui-button ui-button-primary">
+                                <x-ui.icon name="plus" class="size-4" /> Ajouter les fichiers
+                            </button>
+                            <a href="{{ route('documents.files.create', ['dossier' => $document->id]) }}" class="ui-button ui-button-secondary">
+                                <x-ui.icon name="tag" class="size-4" /> Ajouter un fichier avec ses propres étiquettes
+                            </a>
+                        </div>
+                    </form>
+                @endcan
+            </section>
+
+            <aside class="min-w-0 space-y-5">
+                <x-ui.archive-labels :entry="$document" />
+                <section class="ui-card">
+                    <div class="ui-section-head flex items-center gap-2">
+                        <x-ui.icon name="share" class="size-5 text-brand-800" />
+                        <h2 class="text-base">Accès au dossier</h2>
                     </div>
-                </div>
-            </div>
-
-            <!-- Affichage des utilisateurs et groupes avec lesquels le fichier est partagé -->
-            <div class="row mt-4">
-                <div class="col-md-12">
-                    <h3>Partagé avec :</h3>
-
-                    @if ($document->type_share == 'privé')
-                        <h6>Utilisateurs</h6>
-                        <ul class="list-group">
-                            @foreach ($users as $user)
-                                <li class="list-group-item">{{ $user->nom }}</li>
-                            @endforeach
-                        </ul>
-                    @elseif ($document->type_share == 'groupe')
-                        <h6>Groupes</h6>
-                        <ul class="list-group">
-                            @foreach ($groups as $group)
-                                <li class="list-group-item">{{ $group->nom }}</li>
-                            @endforeach
-                        </ul>
-                    @else
-                        <p>Aucune information de partage disponible.</p>
-                    @endif
-                </div>
-            </div>
+                    <dl class="grid gap-4 p-4 text-sm sm:p-6">
+                        <div><dt class="text-xs text-muted">Créé par</dt><dd class="mt-1 font-semibold">{{ $document->creator?->nom ?? 'Non renseigné' }}</dd></div>
+                        <div><dt class="text-xs text-muted">Partage</dt><dd class="mt-1 font-semibold">{{ \Illuminate\Support\Str::ucfirst($document->type_share) }}</dd></div>
+                        @if ($recipients->isNotEmpty())
+                            <div><dt class="text-xs text-muted">Partagé avec</dt><dd class="mt-1 wrap-break-word font-semibold">{{ $recipients->join(', ') }}</dd></div>
+                        @endif
+                    </dl>
+                </section>
+            </aside>
         </div>
     </div>
-</div>
-
-<style>
-.custom-card {
-    border: 2px dashed #038C4F;
-    border-radius: 8px;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-    padding: 20px;
-    background-color: #f9f9f9;
-    transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.custom-card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.2);
-}
-</style>
 @endsection

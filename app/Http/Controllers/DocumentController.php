@@ -1,401 +1,365 @@
 <?php
 
-// app/Http/Controllers/DocumentController.php
-
 namespace App\Http\Controllers;
 
+use App\Enums\DocumentLabelCategory;
+use App\Http\Requests\SaveDocumentRequest;
 use App\Models\Document;
-use App\Models\User;
+use App\Models\DocumentFile;
+use App\Models\DocumentLabelValue;
 use App\Models\ShareGroup;
-use App\Models\Share;
-use App\Models\SharedUser;
+use App\Models\User;
 use App\Services\NotificationService;
-
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class DocumentController extends Controller
 {
-    protected $notificationService;
+    public function __construct(private readonly NotificationService $notificationService) {}
 
-    public function __construct(NotificationService $notificationService)
-    {
-        $this->notificationService = $notificationService;
-    }
-    // Affiche la liste des documents
     public function index(Request $request)
     {
-       
-        $query = Document::where('id_creator', auth()->id())
-        ->WhereIn('id', Share::where('id_user', auth()->id())->pluck('id_document'));
-    
-        // Appliquer le filtre de recherche si un terme est saisi
-        if ($request->search && !empty($request->search)) {
-            $search = $request->search;
-            $query->Where('nom', 'LIKE', "%{$search}%");
-          
-        }
-    
-        $documents = $query->paginate(10);
-   
-        return view('documents.index', compact('documents'));
-    }
-      // Afficher les documents en ajout
-      public function added(Request $request)
-      {
-          $query = Document::where('id_creator', auth()->id())
-                           ->where('status', 'ajouté');
-      
-          if ($request->search && !empty($request->search)) {
-              $query->where('nom', 'LIKE', "%{$request->search}%");
-          }
-      
-          $documents = $query->paginate(10);
-          return view('documents.index', compact('documents'));
-      }
-      
-  
-      // Afficher les documents soumis
-      public function submitted(Request $request)
-      {
-          $query = Document::where('id_creator', auth()->id())
-                           ->where('status', 'soumis');
-      
-          if ($request->search && !empty($request->search)) {
-              $query->where('nom', 'LIKE', "%{$request->search}%");
-          }
-      
-          $documents = $query->paginate(10);
-          return view('documents.index', compact('documents'));
-      }
-  
-      public function sharedByMe(Request $request)
-      {
-          $query = Share::where(function ($q) {
-                              // Vérifier si l'utilisateur est un destinataire direct
-                              $q->where('id_user', auth()->id()) ;
-
-                          })
-                          ->orWhereHas('group', function ($q) {
-                              // Vérifier si l'utilisateur est soit le créateur, soit membre du groupe
-                              $q->where(function ($q) {
-                                  // Vérifie si l'utilisateur est le créateur du groupe
-                                  $q->where('id_user', auth()->id())
-                                    // ou si l'utilisateur est membre du groupe
-                                    ->orWhereHas('members', function ($q) {
-                                        $q->where('id_user', auth()->id());
-                                    });
-                              });
-                          })
-                          ->with(['document', 'user', 'group']);
-      
-          // Filtrer les documents si une recherche est effectuée
-          if ($request->search && !empty($request->search)) {
-              $query->whereHas('document', function ($q) use ($request) {
-                  $q->where('nom', 'LIKE', "%{$request->search}%");
-              });
-          }
-      
-          $documents = $query->paginate(10);
-          return view('documents.index', compact('documents'));
-      }
-      
-      
-
-  
-
-      public function sharedWithMe(Request $request)
-      {
-          $query = Share::where(function ($q) {
-                              // Vérifier si l'utilisateur est un destinataire direct
-                              $q->where('id_user', auth()->id()) ;
-
-                          })
-                          ->orWhereHas('group', function ($q) {
-                              // Vérifier si l'utilisateur est soit le créateur, soit membre du groupe
-                              $q->where(function ($q) {
-                                  // Vérifie si l'utilisateur est le créateur du groupe
-                                  $q->where('id_user', auth()->id())
-                                    // ou si l'utilisateur est membre du groupe
-                                    ->orWhereHas('members', function ($q) {
-                                        $q->where('id_user', auth()->id());
-                                    });
-                              });
-                          })
-                          ->with(['document', 'user', 'group']);
-      
-          // Filtrer les documents si une recherche est effectuée
-          if ($request->search && !empty($request->search)) {
-              $query->whereHas('document', function ($q) use ($request) {
-                  $q->where('nom', 'LIKE', "%{$request->search}%");
-              });
-          }
-      
-          $documents = $query->paginate(10);
-          return view('documents.index', compact('documents'));
-      }
-      // Afficher les documents en attente
-      public function pending(Request $request)
-      {
-          $query = Document::where('id_creator', auth()->id())
-                           ->where('status', 'en attente');
-      
-          if ($request->search && !empty($request->search)) {
-              $query->where('nom', 'LIKE', "%{$request->search}%");
-          }
-      
-          $documents = $query->paginate(10);
-          return view('documents.index', compact('documents'));
-      }
-  
-      // Afficher les documents validés
-      public function validated(Request $request)
-{
-    $query = Document::where('id_creator', auth()->id())
-                     ->where('status', 'validé');
-
-    if ($request->search && !empty($request->search)) {
-        $query->where('nom', 'LIKE', "%{$request->search}%");
+        return $this->listing($request, $this->ownedBy($request->user()));
     }
 
-    $documents = $query->paginate(10);
-    return view('documents.index', compact('documents'));
-}
-  
-public function rejected(Request $request)
-{
-    $query = Document::where('id_creator', auth()->id())
-                     ->where('status', 'rejeté');
-
-    if ($request->search && !empty($request->search)) {
-        $query->where('nom', 'LIKE', "%{$request->search}%");
+    public function files(Request $request)
+    {
+        return $this->listing($request, DocumentFile::query()->visibleInLibrary($request->user()), files: true);
     }
 
-    $documents = $query->paginate(10);
-    return view('documents.index', compact('documents'));
-}
+    public function sharedByMe(Request $request)
+    {
+        $user = $request->user();
+        $query = $this->ownedBy($user)->whereHas('shares', function (Builder $query) use ($user) {
+            $query->whereNotNull('id_group')->orWhere('id_user', '!=', $user->id);
+        });
 
+        return $this->listing($request, $query);
+    }
+
+    public function sharedWithMe(Request $request)
+    {
+        $user = $request->user();
+        $query = Document::query()->where('id_creator', '!=', $user->id)->sharedWith($user);
+
+        return $this->listing($request, $query);
+    }
+
+    public function unclassified(Request $request)
+    {
+        $user = $request->user();
+        $query = ($user->role === 'admin' ? Document::query() : $this->ownedBy($user))->where(function (Builder $query) {
+            $query->whereNull('label_year_id')->orWhereNull('label_type_id')->orWhereNull('label_service_id');
+        });
+
+        return $this->listing($request, $query);
+    }
+
+    public function create()
+    {
+        return view('documents.create', $this->formOptions());
+    }
+
+    public function store(SaveDocumentRequest $request)
+    {
+        $user = $request->user();
+        $document = new Document([
+            'id_creator' => $user->id,
+            'type_doc' => 'document',
+        ]);
+
+        $this->saveDocument($document, $request->validated(), $this->uploads($request), $user);
+        $this->notificationService->notifyDocumentCreation($document, $user);
+
+        return redirect()->route('documents.show', $document)->with('success', 'Dossier créé.');
+    }
+
+    public function show(Document $document)
+    {
+        Gate::authorize('view', $document);
+
+        $document->load(['files', 'creator', 'sharedUsers', 'sharedGroups', ...Document::labelRelations()]);
+        $legacyAvailable = filled($document->file_url) && Storage::disk('public')->exists($document->file_url);
+
+        return view('documents.show', compact('document', 'legacyAvailable'));
+    }
+
+    public function edit(Document $document)
+    {
+        Gate::authorize('update', $document);
+
+        return view('documents.edit', ['document' => $document] + $this->formOptions($document));
+    }
+
+    public function update(SaveDocumentRequest $request, Document $document)
+    {
+        $this->saveDocument($document, $request->validated(), $this->uploads($request), $request->user());
+
+        return redirect()->route('documents.show', $document)->with('success', 'Dossier mis à jour.');
+    }
+
+    public function addFiles(Request $request, Document $document)
+    {
+        Gate::authorize('update', $document);
+
+        $request->validate([
+            'files' => ['required', 'array'],
+            'files.*' => ['required', ...SaveDocumentRequest::FILE_RULES],
+        ], [
+            'files.required' => 'Choisis au moins un fichier.',
+            'files.*.mimes' => 'Ce format de fichier n’est pas pris en charge.',
+        ]);
+
+        $files = $request->file('files');
+        $this->saveDocument($document, [], $files, $request->user());
+
+        return redirect()->route('documents.show', $document)
+            ->with('success', count($files) === 1 ? 'Fichier ajouté.' : 'Fichiers ajoutés.');
+    }
+
+    public function showFile(Request $request, Document $document, int $file)
+    {
+        Gate::authorize('view', $document);
+
+        $file = $document->files()->findOrFail($file);
+
+        return $file->content($request->boolean('download'));
+    }
+
+    public function legacyFile(Request $request, Document $document)
+    {
+        Gate::authorize('view', $document);
+
+        abort_unless(filled($document->file_url), 404);
+        $disk = Storage::disk('public');
+        abort_unless($disk->exists($document->file_url), 404);
+
+        return $this->fileResponse('public', $document->file_url, basename($document->file_url), $disk->mimeType($document->file_url) ?: null, $request->boolean('download'));
+    }
+
+    public function destroy(Document $document)
+    {
+        Gate::authorize('update', $document);
+
+        $paths = DB::transaction(function () use ($document) {
+            $document = Document::query()->lockForUpdate()->findOrFail($document->id);
+            $paths = $document->files()->pluck('path')->all();
+            $document->delete();
+
+            return $paths;
+        });
+
+        Storage::disk('local')->delete($paths);
+
+        return redirect()->route('documents.index')->with('success', 'Dossier supprimé.');
+    }
 
     public function alldoc()
     {
-        $documents = Document::all();
-        return view('documents.index', compact('documents'));
+        return $this->listing(request(), $this->ownedBy(request()->user()));
     }
-    // Affiche le formulaire de création d'un document
-    public function create()
-    {
-        $users = User::all(); // Tous les utilisateurs
-        $groups = ShareGroup::all(); // Tous les groupes de partage
-        return view('documents.create', compact('users', 'groups'));
-    }
-    
- public function store(Request $request)
-{
-    // Validation des données
-    $request->validate([
-        'nom' => 'required|string|max:255',
-'file_url' => 'required|file|mimes:pdf,doc,docx,txt,ppt,pptx,xls,xlsx,png,jpg,jpeg|max:200048',
-//'type_doc' => 'required|in:document,courrier entrant,courrier sortant',
-        'type_share' => 'required|in:public,privé,groupe', // Les options de partage
-    ]);
-
-    // Vérification si l'utilisateur est authentifié
-    if (!auth()->check()) {
-        return redirect()->route('login')->with('error', 'Veuillez vous connecter pour créer un document.');
-    }
-
-    // Enregistrer le fichier
-    $filePath = $request->file('file_url')->store('documents', 'public');
-
-    // Création du document
-    $document = Document::create([
-        'nom' => $request->nom,
-        'file_url' => $filePath,  // Sauvegarde du chemin du fichier
-        'id_creator' => auth()->id(),
-        'type_doc' => $request->type_doc,
-        'type_share' => $request->type_share,
-        'status' => 'ajouté',  // Statut initial
-    ]);
-
-    // Envoyer notification de création aux RH, supérieurs et validateurs
-    $this->notificationService->notifyDocumentCreation($document, auth()->user());
-
-    // Gestion du partage selon le type
-    if ($request->type_share === 'privé' && $request->has('users')) {
-        // Partage avec des utilisateurs spécifiques
-        Share::create([
-            'id_user' => auth()->id(),
-            'id_document' => $document->id,
-            'type_share' => 'utilisateur',
-        ]);
-        foreach ($request->users as $userId) {
-            Share::create([
-                'id_user' => $userId,
-                'id_document' => $document->id,
-                'type_share' => 'utilisateur',
-            ]);
-            // Envoyer notification de partage à chaque utilisateur
-            $sharedUser = User::find($userId);
-            if ($sharedUser) {
-                $this->notificationService->notifyDocumentShared($document, $sharedUser, auth()->user(), 'utilisateur');
-            }
-        }
-    } elseif ($request->type_share === 'groupe' && $request->has('groups')) {
-        // Partage avec des groupes
-        foreach ($request->groups as $groupId) {
-            $group = ShareGroup::find($groupId);
-            foreach ($group->members as $member) {
-                Share::create([
-                    'id_group' => $groupId,
-                    'id_user' => $member->id,
-                    'id_document' => $document->id,
-                    'type_share' => 'groupe',
-                ]);
-                // Envoyer notification de partage à chaque membre du groupe
-                $this->notificationService->notifyDocumentShared($document, $member, auth()->user(), 'groupe');
-            }
-        }
-    }
-
-    // Retour à la liste des documents avec un message de succès
-    return redirect()->route('documents.index')->with('success', 'Document créé et partagé avec succès.');
-}
-
-    
-
-
-    // Affiche un document spécifique
-    public function show(Document $document)
-    {
-          // Charger les utilisateurs et groupes associés au document
-    $users = $document->sharedUsers;   // Récupérer les utilisateurs associés
-    $groups = $document->sharedGroups; // Récupérer les groupes associés
-
-    return view('documents.show', compact('document', 'users', 'groups'));
-        return view('documents.show', compact('document'));
-    }
-
-    // Affiche le formulaire pour éditer un document
-    public function edit(Document $document)
-    {
-        $users = User::all(); // Tous les utilisateurs
-        $groups = ShareGroup::all(); // Tous les groupes de partage
-    
-
-        return view('documents.edit', compact('document','users', 'groups'));
-    }
-
-// app/Http/Controllers/DocumentController.php
-
-public function update(Request $request, Document $document)
-{
-
-
-
-    // Validation des données
-    $request->validate([
-        'nom' => 'required|string|max:255',
-        'file_url' => 'nullable|file|mimes:pdf,doc,docx,txt,ppt,pptx,xls,xlsx,png,jpg,jpeg|max:200048', // Vérifie le fichier
-        //'type_doc' => 'required|in:document,courrier entrant,courrier sortant',
-        'type_share' => 'required|in:public,privé,groupe', // Les options de partage
-    ]);
-
-    // Mise à jour du nom du document et du type de document
-    $document->nom = $request->nom;
-    $document->type_doc = $request->type_doc;
-    $document->type_share = $request->type_share;
-
-    // Mise à jour du fichier, si présent
-    if ($request->hasFile('file_url')) {
-        $filePath = $request->file('file_url')->store('documents', 'public');
-        $document->file_url = $filePath;
-    }
-
-    // Enregistrer les modifications du document
-    $document->save();
-
-    // Suppression des anciennes partages existants
-    Share::where('id_document', $document->id)->delete();
-
-    // Gestion du partage selon le type
-    if ($request->type_share === 'privé' && $request->has('users')) {
-        // Partage avec des utilisateurs spécifiques
-        foreach ($request->users as $userId) {
-            Share::create([
-                'id_user' => $userId,
-                'id_document' => $document->id,
-                'type_share' => 'privé',
-            ]);
-            // Envoyer notification de partage à chaque utilisateur
-            $sharedUser = User::find($userId);
-            if ($sharedUser) {
-                $this->notificationService->notifyDocumentShared($document, $sharedUser, auth()->user(), 'utilisateur');
-            }
-        }
-    } elseif ($request->type_share === 'groupe' && $request->has('groups')) {
-        // Partage avec des groupes
-        foreach ($request->groups as $groupId) {
-            $group = ShareGroup::find($groupId);
-            foreach ($group->members as $member) {
-                Share::create([
-                    'id_group' => $groupId,
-                    'id_user' => $member->id,
-                    'id_document' => $document->id,
-                    'type_share' => 'groupe',
-                ]);
-                // Envoyer notification de partage à chaque membre du groupe
-                $this->notificationService->notifyDocumentShared($document, $member, auth()->user(), 'groupe');
-            }
-        }
-    }
-
-    // Retour à la liste des documents avec un message de succès
-    return redirect()->route('documents.index')->with('success', 'Document mis à jour et partagé avec succès.');
-}
-
-
-    // Supprime un document
-    public function destroy(Document $document)
-    {
-        $document->delete();
-        return redirect()->route('documents.index')->with('success', 'Document supprimé');
-    }
-
 
     public function entrants()
     {
-        $documents = Document::where('type_doc', 'courrier entrant')
-                             ->orderBy('created_at', 'desc')
-                             ->get();
-
-        return view('documents.entrants', compact('documents'));
+        return $this->listing(request(), $this->ownedBy(request()->user())->where('type_doc', 'courrier entrant'));
     }
 
-    // Afficher les documents sortants
     public function sortants()
     {
-        $documents = Document::where('type_doc', 'courrier sortant')
-                             ->orderBy('created_at', 'desc')
-                             ->get();
-
-        return view('documents.sortants', compact('documents'));
+        return $this->listing(request(), $this->ownedBy(request()->user())->where('type_doc', 'courrier sortant'));
     }
 
-    public function updateStatus(Request $request, $id)
+    private function listing(Request $request, Builder $query, bool $files = false)
     {
-        // Validation des données
-        $request->validate([
-            'status' => 'required|in:ajouté,soumis,en attente,validé,rejeté,archivé',
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'labels' => ['sometimes', 'array:year,type,project,service,sector'],
+            'labels.*' => ['array'],
+            'labels.*.*' => ['integer', 'min:1'],
         ]);
 
-        // Trouver le document
-        $document = Document::findOrFail($id);
+        $search = $validated['search'] ?? '';
+        $filters = $validated['labels'] ?? [];
+        $results = $this->filterCatalog(clone $query, $search, $filters, $files);
+        $relations = Document::labelRelations();
+        if ($files) {
+            $results->with(array_map(fn (string $relation) => 'document.'.$relation, $relations));
+        } else {
+            $results->with('creator')->withCount('files');
+        }
 
-        // Mettre à jour le statut
-        $document->oldstatus = $document->status; // Sauvegarder l'ancien statut
-        $document->status = $request->status;
-        $document->save();
+        $documents = $results->with($relations)->latest('id')->paginate(10)->withQueryString();
+        $resultsView = $files ? 'documents.file-results' : 'documents.results';
+        $partial = $request->header('X-Document-Results') === '1';
 
-        return redirect()->route('documents.index')->with('success', 'Statut mis à jour avec succès.');
+        if ($partial && ! $request->wantsJson()) {
+            return view($resultsView, compact('documents'));
+        }
+
+        $labelCounts = $this->catalogCounts($query, $search, $filters, $files);
+        $totals = [
+            'documents.index' => $request->routeIs('documents.index') ? $documents->total()
+                : $this->filterCatalog($this->ownedBy($request->user()), $search, $filters, false)->count(),
+            'documents.files.index' => $files ? $documents->total()
+                : $this->filterCatalog(DocumentFile::query()->visibleInLibrary($request->user()), $search, $filters, true)->count(),
+        ];
+
+        if ($partial) {
+            return response()->json([
+                'html' => view($resultsView, compact('documents'))->render(),
+                'labelCounts' => $labelCounts,
+                'totals' => $totals,
+            ]);
+        }
+
+        $labelOptions = collect(DocumentLabelCategory::cases())->mapWithKeys(fn (DocumentLabelCategory $category) => [
+            $category->value => DocumentLabelValue::options($category, includeInactive: true),
+        ]);
+
+        return view('documents.index', compact('documents', 'files', 'search', 'filters', 'labelOptions', 'labelCounts', 'totals', 'resultsView'));
     }
 
+    private function filterCatalog(Builder $query, string $search, array $filters, bool $files): Builder
+    {
+        if ($search !== '') {
+            $query->where($files ? 'name' : 'nom', 'like', '%'.$search.'%');
+        }
+
+        foreach (DocumentLabelCategory::cases() as $category) {
+            $values = $filters[$category->value] ?? [];
+            if ($values !== []) {
+                $column = $files ? DB::raw(DocumentFile::effectiveLabelSql($category)) : $category->field();
+                $query->whereIn($column, array_map('intval', $values));
+            }
+        }
+
+        return $query;
+    }
+
+    private function catalogCounts(Builder $query, string $search, array $filters, bool $files): array
+    {
+        $counts = [];
+        foreach (DocumentLabelCategory::cases() as $category) {
+            // Count alternative values within the same category against the other filters.
+            $otherFilters = Arr::except($filters, [$category->value]);
+            $column = $files ? DocumentFile::effectiveLabelSql($category) : $category->field();
+            $counts[$category->value] = $this->filterCatalog(clone $query, $search, $otherFilters, $files)
+                ->selectRaw("{$column} as label_id, count(*) as matching_count")
+                ->groupBy('label_id')
+                ->pluck('matching_count', 'label_id')
+                ->map(fn ($count) => (int) $count)
+                ->all();
+        }
+
+        return $counts;
+    }
+
+    private function ownedBy(User $user): Builder
+    {
+        return Document::query()->where('id_creator', $user->id);
+    }
+
+    private function formOptions(?Document $document = null): array
+    {
+        return [
+            'users' => User::query()->orderBy('nom')->get(),
+            'groups' => ShareGroup::query()->orderBy('nom')->get(),
+            'labelOptions' => ($document ?? new Document)->labelOptions(),
+        ];
+    }
+
+    private function uploads(Request $request): array
+    {
+        $files = $request->file('files', []);
+
+        if ($request->hasFile('file_url')) {
+            $files[] = $request->file('file_url');
+        }
+
+        return $files;
+    }
+
+    private function saveDocument(Document $document, array $data, array $uploads, User $actor): void
+    {
+        $paths = [];
+
+        try {
+            $recipients = DB::transaction(function () use ($document, $data, $uploads, &$paths) {
+                // Serialize sharing and file changes for the same record.
+                if ($document->exists) {
+                    Document::query()->lockForUpdate()->findOrFail($document->id);
+                }
+
+                $recipients = [];
+                if ($data !== []) {
+                    $document->fill(Arr::except($data, ['files', 'file_url', 'users', 'groups']))->save();
+                    $recipients = $this->syncShares($document, $data);
+                }
+
+                foreach ($uploads as $upload) {
+                    $file = DocumentFile::storeUpload($upload);
+                    $paths[] = $file->path;
+                    $document->files()->save($file->fill(['id_creator' => $document->id_creator]));
+                }
+
+                return $recipients;
+            });
+        } catch (Throwable $exception) {
+            Storage::disk('local')->delete($paths);
+
+            throw $exception;
+        }
+
+        foreach ($recipients as [$recipient, $type]) {
+            $this->notificationService->notifyDocumentShared($document, $recipient, $actor, $type);
+        }
+    }
+
+    private function syncShares(Document $document, array $data): array
+    {
+        $document->shares()->delete();
+        $recipients = [];
+
+        if ($document->type_share === 'privé') {
+            foreach (User::query()->whereKey($data['users'] ?? [])->get() as $user) {
+                $document->shares()->create(['id_user' => $user->id, 'type_share' => 'utilisateur']);
+                $recipients[$user->id] = [$user, 'utilisateur'];
+            }
+        }
+
+        if ($document->type_share === 'groupe') {
+            foreach (ShareGroup::query()->whereKey($data['groups'] ?? [])->with('members')->get() as $group) {
+                $document->shares()->create(['id_group' => $group->id, 'type_share' => 'groupe']);
+
+                foreach ($group->members as $user) {
+                    $document->shares()->create([
+                        'id_group' => $group->id,
+                        'id_user' => $user->id,
+                        'type_share' => 'groupe',
+                    ]);
+                    $recipients[$user->id] = [$user, 'groupe'];
+                }
+            }
+        }
+
+        return $recipients;
+    }
+
+    private function fileResponse(string $disk, string $path, string $name, ?string $mime, bool $download)
+    {
+        $storage = Storage::disk($disk);
+        abort_unless($storage->exists($path), 404);
+        $inline = ! $download && in_array($mime, DocumentFile::INLINE_TYPES, true);
+
+        return $storage->response($path, $name, [
+            'Content-Type' => $mime ?? 'application/octet-stream',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ], $inline ? 'inline' : 'attachment');
+    }
 }

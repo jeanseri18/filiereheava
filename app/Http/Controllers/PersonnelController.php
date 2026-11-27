@@ -126,7 +126,11 @@ class PersonnelController extends Controller
     {
         // Vérifier les permissions
         $currentUser = Auth::user();
-        if (!in_array($currentUser->permissionrh, ['rh', 'valideur']) && $currentUser->id != $id) {
+        if (!in_array($currentUser->permissionrh, ['rh', 'valideur'])) {
+            if ((int) $currentUser->id === (int) $id) {
+                return redirect()->route('profile.edit');
+            }
+
             return redirect()->route('dashboardrh')->with('error', 'Vous n\'avez pas les permissions nécessaires.');
         }
 
@@ -143,7 +147,7 @@ class PersonnelController extends Controller
     {
         // Vérifier les permissions
         $currentUser = Auth::user();
-        if (!in_array($currentUser->permissionrh, ['rh', 'valideur']) && $currentUser->id != $id) {
+        if (!in_array($currentUser->permissionrh, ['rh', 'valideur'])) {
             return redirect()->route('dashboardrh')->with('error', 'Vous n\'avez pas les permissions nécessaires.');
         }
 

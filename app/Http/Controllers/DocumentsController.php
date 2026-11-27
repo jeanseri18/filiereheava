@@ -2,56 +2,42 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-
 class DocumentsController extends Controller
 {
 
 
     public function index() {
-        return view('documents.index');
+        return redirect()->route('documents.index', request()->query());
     }
     public function courriers() {
-        return view('documents.courrier');
-    }
-
-    public function attente() {
-        return view('documents.attente');
-    }
-
-    public function valide() {
-        return view('documents.valide');
+        return redirect()->route('courriers.index');
     }
 
     public function partages() {
-        return view('documents.partages');
+        return redirect()->route('documents.sharedWithMe', request()->query());
     }
 
     public function recherche() {
-        return view('documents.recherche');
+        return redirect()->route('documents.index', request()->query());
     }
 
     public function archives() {
-        return view('documents.archives');
-    }
-
-    public function verification() {
-        return view('documents.verification');
+        return redirect()->route('archives.index', request()->query());
     }
 
     public function historique() {
-        return view('documents.historique');
+        return redirect()->route('histories.index');
     }
 
     public function utilisateur() {
-        return view('utilisateur.index');
+        return redirect()->route('users.index');
     }
 
     public function ressourcesHumaines() {
-        return view('ressources.index');
+        return redirect()->route('dashboardrh');
     }
 
     public function parametres() {
-        return view('parametres.index');
+        return redirect()->route('profile.edit');
     }
 }
