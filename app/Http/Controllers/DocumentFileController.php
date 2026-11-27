@@ -105,6 +105,28 @@ class DocumentFileController extends Controller
         return redirect()->route('documents.files.detail', $file)->with('success', 'Fichier mis à jour.');
     }
 
+    public function destroy(DocumentFile $file)
+    {
+        Gate::authorize('delete', $file);
+
+        $removed = DB::transaction(function () use ($file) {
+            $current = DocumentFile::query()->lockForUpdate()->findOrFail($file->id);
+            $current->delete();
+
+            return $current;
+        });
+
+        $redirect = $removed->document_id === null
+            ? redirect()->route('documents.files.index')
+            : redirect()->route('documents.show', $removed->document_id);
+
+        if (! Storage::disk('local')->delete($removed->path)) {
+            return $redirect->with('error', 'Le fichier a été retiré de l’archivage. Son effacement du stockage a échoué.');
+        }
+
+        return $redirect->with('success', 'Fichier supprimé.');
+    }
+
     private function form(Request $request, DocumentFile $file)
     {
         $user = $request->user();

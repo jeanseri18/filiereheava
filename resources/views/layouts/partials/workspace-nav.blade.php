@@ -5,7 +5,14 @@
 @endphp
 
 <nav aria-label="Navigation de l’espace" class="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-4">
-    @if ($area === 'rh')
+    @if ($area === 'inventory')
+        <div>
+            <x-ui.nav-link route-name="inventory.index" icon="archive">Matériel</x-ui.nav-link>
+            <x-ui.nav-link route-name="inventory.create" icon="plus">Ajouter du matériel</x-ui.nav-link>
+            <x-ui.nav-link route-name="inventory.types.index" match="inventory.types.*" icon="tag">Types de matériel</x-ui.nav-link>
+            <x-ui.nav-link route-name="inventory.import.create" match="inventory.import.*" icon="file">Importer un classeur</x-ui.nav-link>
+        </div>
+    @elseif ($area === 'rh')
         <x-ui.nav-link route-name="dashboardrh" icon="dashboard">Tableau de bord</x-ui.nav-link>
         @if (in_array($permission, ['rh', 'valideur', 'demandeur', 'superieur'], true))
             <div>
@@ -41,6 +48,9 @@
             <x-ui.nav-link route-name="dashboard" icon="dashboard">Tableau de bord</x-ui.nav-link>
             <x-ui.nav-link route-name="documents.index" match="documents.*" icon="folder">Dossiers et fichiers</x-ui.nav-link>
             <x-ui.nav-link route-name="share_groups.index" match="share_groups.*" icon="share">Groupes de partage</x-ui.nav-link>
+            @can('manage-inventory')
+                <x-ui.nav-link route-name="inventory.index" icon="archive">Inventaire général</x-ui.nav-link>
+            @endcan
             @if ($role === 'secretariat')
                 <x-ui.nav-link route-name="courriers.index" match="courriers.*" icon="mail">Courriers</x-ui.nav-link>
             @endif

@@ -60,6 +60,15 @@
                                         aria-label="Télécharger {{ $file->name }}" title="Télécharger">
                                         <x-ui.icon name="download" class="size-4" />
                                     </a>
+                                    @can('update', $file)
+                                        <a href="{{ route('documents.files.edit', $file) }}" class="ui-button ui-button-secondary ui-button-small"
+                                            aria-label="Modifier {{ $file->name }}">
+                                            <x-ui.icon name="edit" class="size-4" /> Modifier
+                                        </a>
+                                    @endcan
+                                    @can('delete', $file)
+                                        @include('documents.delete-file', ['action' => route('documents.files.destroy', $file), 'name' => $file->name, 'small' => true])
+                                    @endcan
                                 </div>
                             </li>
                         @endforeach
@@ -72,8 +81,8 @@
                                         <p class="mt-0.5 text-xs text-muted">{{ $legacyAvailable ? 'Fichier d’origine' : 'Fichier d’origine indisponible' }}</p>
                                     </div>
                                 </div>
-                                @if ($legacyAvailable)
-                                    <div class="flex flex-wrap gap-2">
+                                <div class="flex flex-wrap gap-2">
+                                    @if ($legacyAvailable)
                                         @if (in_array(strtolower(pathinfo($document->file_url, PATHINFO_EXTENSION)), ['pdf', 'jpg', 'jpeg', 'png'], true))
                                             <a href="{{ route('documents.files.legacy', $document) }}" target="_blank" rel="noopener" class="ui-button ui-button-secondary ui-button-small">
                                                 <x-ui.icon name="eye" class="size-4" /> Aperçu
@@ -82,8 +91,11 @@
                                         <a href="{{ route('documents.files.legacy', ['document' => $document, 'download' => 1]) }}" class="ui-button ui-button-secondary ui-button-small">
                                             <x-ui.icon name="download" class="size-4" /> Télécharger
                                         </a>
-                                    </div>
-                                @endif
+                                    @endif
+                                    @can('delete', \App\Models\DocumentFile::class)
+                                        @include('documents.delete-file', ['action' => route('documents.files.legacy.destroy', $document), 'name' => basename($document->file_url), 'small' => true])
+                                    @endcan
+                                </div>
                             </li>
                         @endif
                     </ul>

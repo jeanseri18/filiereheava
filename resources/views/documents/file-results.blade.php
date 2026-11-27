@@ -40,6 +40,15 @@
                         Ouvrir <x-ui.icon name="arrow-right" class="size-4" />
                     </a>
                 </div>
+                @can('delete', $file)
+                    <div class="mt-2 flex flex-wrap justify-end gap-2">
+                        <a href="{{ route('documents.files.edit', $file) }}" class="ui-button ui-button-secondary ui-button-small"
+                            aria-label="Modifier {{ $file->name }}">
+                            <x-ui.icon name="edit" class="size-4" /> Modifier
+                        </a>
+                        @include('documents.delete-file', ['action' => route('documents.files.destroy', $file), 'name' => $file->name, 'small' => true])
+                    </div>
+                @endcan
             </article>
         @empty
             <div class="ui-card col-span-full">

@@ -10,6 +10,9 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\DocumentFileController;
 use App\Http\Controllers\DocumentLabelController;
+use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\InventoryImportController;
+use App\Http\Controllers\InventoryTypeController;
 use App\Http\Controllers\ArchiveController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\HistoryController;
@@ -31,6 +34,23 @@ use App\Http\Controllers\AttestationController;
 use App\Http\Controllers\OrdreMissionController;
 use App\Http\Controllers\DemandeSpecialeController;
 use App\Http\Controllers\AttestationCongeController;
+
+Route::middleware(['auth', 'can:manage-inventory'])->prefix('inventaire')->name('inventory.')->group(function () {
+    Route::get('/', [InventoryController::class, 'index'])->name('index');
+    Route::get('/export.csv', [InventoryController::class, 'export'])->name('export');
+    Route::get('/importer', [InventoryImportController::class, 'create'])->name('import.create');
+    Route::post('/importer', [InventoryImportController::class, 'store'])->name('import.store');
+    Route::get('/types', [InventoryTypeController::class, 'index'])->name('types.index');
+    Route::post('/types', [InventoryTypeController::class, 'store'])->name('types.store');
+    Route::patch('/types/{type}', [InventoryTypeController::class, 'update'])->where('type', '[A-Z][A-Z0-9]{1,9}')->name('types.update');
+    Route::delete('/types/{type}', [InventoryTypeController::class, 'destroy'])->where('type', '[A-Z][A-Z0-9]{1,9}')->name('types.destroy');
+    Route::get('/ajouter', [InventoryController::class, 'create'])->name('create');
+    Route::post('/', [InventoryController::class, 'store'])->name('store');
+    Route::get('/{item}', [InventoryController::class, 'show'])->whereNumber('item')->name('show');
+    Route::get('/{item}/modifier', [InventoryController::class, 'edit'])->whereNumber('item')->name('edit');
+    Route::put('/{item}', [InventoryController::class, 'update'])->whereNumber('item')->name('update');
+    Route::delete('/{item}', [InventoryController::class, 'destroy'])->whereNumber('item')->name('destroy');
+});
 
 Route::resource('demandes_speciales', DemandeSpecialeController::class);
 Route::patch('/demandes_speciales/{id}/valider', [DemandeSpecialeController::class, 'valider'])->name('demandes_speciales.valider');
@@ -262,11 +282,13 @@ Route::get('documents/fichiers/{file}', [DocumentFileController::class, 'show'])
 Route::get('documents/fichiers/{file}/contenu', [DocumentFileController::class, 'content'])->whereNumber('file')->name('documents.files.content');
 Route::get('documents/fichiers/{file}/modifier', [DocumentFileController::class, 'edit'])->whereNumber('file')->name('documents.files.edit');
 Route::put('documents/fichiers/{file}', [DocumentFileController::class, 'update'])->whereNumber('file')->name('documents.files.update');
+Route::delete('documents/fichiers/{file}', [DocumentFileController::class, 'destroy'])->whereNumber('file')->name('documents.files.destroy');
 Route::get('documents/{document}', [DocumentController::class, 'show'])->name('documents.show'); // Afficher un document spécifique
 Route::get('documents/{document}/edit', [DocumentController::class, 'edit'])->name('documents.edit'); // Formulaire de modification
 Route::post('documents/{document}/fichiers', [DocumentController::class, 'addFiles'])->name('documents.files.store');
 Route::get('documents/{document}/fichiers/{file}', [DocumentController::class, 'showFile'])->whereNumber('file')->name('documents.files.show');
 Route::get('documents/{document}/fichier', [DocumentController::class, 'legacyFile'])->name('documents.files.legacy');
+Route::delete('documents/{document}/fichier', [DocumentController::class, 'destroyLegacyFile'])->name('documents.files.legacy.destroy');
 Route::put('documents/{document}', [DocumentController::class, 'update'])->name('documents.update'); // Mise à jour d'un document
 Route::delete('documents/{document}', [DocumentController::class, 'destroy'])->name('documents.destroy'); // Suppression d'un document
 // Routes pour la gestion des utilisateurs

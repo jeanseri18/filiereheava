@@ -191,6 +191,79 @@ class DocumentClassificationTest extends TestCase
         $this->assertNull($file->fresh()->document_id);
     }
 
+    public function test_admin_can_edit_and_delete_another_users_file(): void
+    {
+        $disk = Storage::fake('local');
+        $owner = $this->account();
+        $admin = $this->account('admin');
+        $fields = $this->fields($owner);
+        $folder = Document::create($fields + ['id_creator' => $owner->id]);
+        $labels = collect($fields)->only(['label_year_id', 'label_type_id', 'label_service_id'])->all();
+
+        $this->actingAs($owner)->post(route('documents.files.attach'), $labels + [
+            'files' => [UploadedFile::fake()->create('a-supprimer.txt', 1, 'text/plain')],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $file = DocumentFile::query()->where('name', 'a-supprimer.txt')->firstOrFail();
+        $detail = route('documents.files.detail', $file);
+        $edit = route('documents.files.edit', $file);
+        $delete = route('documents.files.destroy', $file);
+
+        $this->get($detail)->assertOk()->assertSee($edit)->assertDontSee('aria-label="Supprimer a-supprimer.txt"', false);
+        $this->delete($delete)->assertForbidden();
+        $disk->assertExists($file->path);
+
+        $this->actingAs($admin)->get(route('documents.files.index'))->assertOk()
+            ->assertSee($edit)->assertSee('aria-label="Supprimer a-supprimer.txt"', false);
+        $this->get($edit)->assertOk();
+        $labels['label_type_id'] = DocumentLabelValue::query()->where('name', 'Courrier')->value('id');
+        $this->put(route('documents.files.update', $file), $labels + ['document_id' => $folder->id])
+            ->assertSessionHasNoErrors()->assertRedirect($detail);
+        $this->assertEquals($labels['label_type_id'], $file->fresh()->label_type_id);
+        $this->assertEquals($folder->id, $file->fresh()->document_id);
+
+        $this->post(route('documents.files.store', $folder), [
+            'files' => [UploadedFile::fake()->create('a-garder.txt', 1, 'text/plain')],
+        ])->assertRedirect();
+        $sibling = $folder->files()->where('name', 'a-garder.txt')->firstOrFail();
+
+        $this->get(route('documents.show', $folder))->assertOk()
+            ->assertSee($edit)->assertSee('aria-label="Supprimer a-supprimer.txt"', false);
+        $this->delete($delete)->assertRedirect(route('documents.show', $folder))->assertSessionHas('success');
+        $this->assertSame([$sibling->id], $folder->files()->pluck('id')->all());
+        $this->get($detail)->assertNotFound();
+        $disk->assertMissing($file->path);
+        $disk->assertExists($sibling->path);
+
+        $this->put(route('documents.files.update', $sibling), $labels + ['document_id' => null])->assertRedirect();
+        $this->delete(route('documents.files.destroy', $sibling))->assertRedirect(route('documents.files.index'));
+        $this->assertModelMissing($sibling);
+        $disk->assertMissing($sibling->path);
+    }
+
+    public function test_admin_can_remove_a_legacy_file_and_keep_its_folder(): void
+    {
+        $owner = $this->account();
+        $path = 'documents/ancienne-piece.pdf';
+        $disk = Storage::fake('public');
+        $disk->put($path, '%PDF-1.4');
+        $data = ['id_creator' => $owner->id, 'type_share' => 'privé', 'file_url' => $path];
+        $folder = Document::create($data + ['nom' => 'Archives importées']);
+        $otherFolder = Document::create($data + ['nom' => 'Autres archives']);
+        $delete = route('documents.files.legacy.destroy', $folder);
+
+        $this->actingAs($owner)->delete($delete)->assertForbidden();
+        $this->actingAs($this->account('admin'))->get(route('documents.show', $folder))->assertOk()
+            ->assertSee('aria-label="Supprimer ancienne-piece.pdf"', false);
+        $this->delete($delete)->assertRedirect(route('documents.show', $folder));
+        $this->assertNull($folder->fresh()->file_url);
+        $disk->assertExists($path);
+        $this->get(route('documents.files.legacy', $folder))->assertNotFound();
+
+        $this->delete(route('documents.files.legacy.destroy', $otherFolder))->assertRedirect(route('documents.show', $otherFolder));
+        $this->assertNull($otherFolder->fresh()->file_url);
+        $disk->assertMissing($path);
+    }
+
     public function test_filter_combinations_and_unclassified_view_include_existing_records(): void
     {
         $admin = $this->account('admin');

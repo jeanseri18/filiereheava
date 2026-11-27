@@ -1,8 +1,15 @@
 @php
-    $isRh = $area === 'rh';
-    $areaTitle = $isRh ? 'Ressources humaines' : 'Gestion des documents';
+    $workspaces = [
+        'documents' => ['Gestion des documents', 'dashboard', 'folder', 'Espace documents'],
+        'rh' => ['Ressources humaines', 'dashboardrh', 'users', 'Espace RH'],
+        'inventory' => ['Inventaire général', 'inventory.index', 'archive', 'Inventaire général'],
+    ];
+    [$areaTitle, $home, $areaIcon, $areaLabel] = $workspaces[$area];
     $pageTitle = trim($__env->yieldContent('title')) ?: $areaTitle;
     $user = auth()->user();
+    if (! $user?->can('manage-inventory')) {
+        unset($workspaces['inventory']);
+    }
 @endphp
 
 <!DOCTYPE html>
@@ -33,16 +40,16 @@
 
         <div class="mx-3 mt-4 flex shrink-0 items-center gap-2.5 rounded-xl bg-brand-700 px-3 py-2.5 text-sm font-semibold">
             <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-white/10 text-white">
-                <x-ui.icon :name="$isRh ? 'users' : 'folder'" class="size-4" />
+                <x-ui.icon :name="$areaIcon" class="size-4" />
             </span>
-            <span>{{ $isRh ? 'Espace RH' : 'Espace documents' }}</span>
+            <span>{{ $areaLabel }}</span>
         </div>
 
         @include('layouts.partials.workspace-nav')
 
         <div class="shrink-0 space-y-1 border-t border-white/25 p-3">
             <x-ui.nav-link route-name="profile.edit" icon="person">Mon profil</x-ui.nav-link>
-            <x-ui.nav-link route-name="menu" icon="dashboard">Changer d’espace</x-ui.nav-link>
+            <x-ui.nav-link route-name="menu" icon="dashboard">Accueil des espaces</x-ui.nav-link>
         </div>
     </aside>
 
@@ -58,15 +65,34 @@
                     <nav aria-label="Fil d’Ariane" class="flex min-w-0 items-center gap-2 text-sm">
                         <a href="{{ route('menu') }}" class="hidden shrink-0 font-medium text-muted hover:text-brand-800 sm:block">Espaces</a>
                         <span class="hidden text-brand-300 sm:block" aria-hidden="true">/</span>
-                        <a href="{{ route($isRh ? 'dashboardrh' : 'dashboard') }}" class="truncate font-semibold text-ink hover:text-brand-800">{{ $areaTitle }}</a>
+                        <a href="{{ route($home) }}" class="truncate font-semibold text-ink hover:text-brand-800">{{ $areaTitle }}</a>
                     </nav>
                 </div>
                 <div class="flex shrink-0 items-center gap-2 sm:gap-3">
-                    <a href="{{ route($isRh ? 'dashboard' : 'dashboardrh') }}"
-                        class="rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-brand-800 hover:bg-slate-50 sm:px-3 sm:text-sm"
-                        title="{{ $isRh ? 'Gestion des documents' : 'Ressources humaines' }}">
-                        {{ $isRh ? 'Documents' : 'Espace RH' }}
-                    </a>
+                    <details class="group relative no-print" x-on:click.outside="$el.open = false"
+                        x-on:keydown.escape="if ($el.open) { $el.open = false; $refs.spaceToggle.focus() }">
+                        <summary x-ref="spaceToggle" aria-label="Changer d’espace"
+                            class="ui-button ui-button-secondary cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                            <x-ui.icon name="dashboard" class="size-4" />
+                            <span class="sm:hidden">Espaces</span>
+                            <span class="hidden sm:inline">Changer d’espace</span>
+                            <x-ui.icon name="chevron" class="size-3.5 text-muted group-open:rotate-180" />
+                        </summary>
+                        <nav aria-label="Changer d’espace" class="absolute right-0 z-10 mt-2 w-60 space-y-1 rounded-xl border border-line bg-white p-1.5 shadow-lg shadow-brand-950/10 sm:w-64">
+                            @foreach ($workspaces as $key => [$name, $target, $icon])
+                                <a href="{{ route($target) }}" @if ($area === $key) aria-current="true" @endif
+                                    @class([
+                                        'flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold',
+                                        'bg-brand-800 text-white' => $area === $key,
+                                        'text-ink hover:bg-canvas' => $area !== $key,
+                                    ])>
+                                    <x-ui.icon :name="$icon" class="size-4" />
+                                    <span class="flex-1">{{ $name }}</span>
+                                    @if ($area === $key)<x-ui.icon name="check" class="size-4" />@endif
+                                </a>
+                            @endforeach
+                        </nav>
+                    </details>
                     @if ($user)
                         <details class="relative" x-on:click.outside="$el.open = false" x-on:keydown.escape="$el.open = false">
                             <summary class="flex cursor-pointer list-none items-center gap-2 rounded-lg p-1 text-sm font-semibold text-ink hover:bg-canvas [&::-webkit-details-marker]:hidden" aria-label="Compte">

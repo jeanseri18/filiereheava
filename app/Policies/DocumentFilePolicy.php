@@ -24,4 +24,9 @@ class DocumentFilePolicy
 
         return $user->role === 'admin' || (int) $file->id_creator === (int) $user->id;
     }
+
+    public function delete(User $user): bool
+    {
+        return $user->role === 'admin';
+    }
 }

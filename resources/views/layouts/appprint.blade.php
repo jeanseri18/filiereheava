@@ -7,6 +7,7 @@
     <meta name="author" content="FPH-CI">
     <meta name="description" content="Documents officiels FPH-CI">
     <title>@yield('title', 'Document FPH-CI')</title>
+    @include('layouts.partials.favicon')
     
     <style>
         @page {

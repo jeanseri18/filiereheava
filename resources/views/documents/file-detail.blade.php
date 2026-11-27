@@ -28,6 +28,9 @@
                 <a href="{{ $download }}" class="ui-button bg-white text-brand-950 hover:bg-slate-50">
                     <x-ui.icon name="download" class="size-4" /> Télécharger
                 </a>
+                @can('delete', $file)
+                    @include('documents.delete-file', ['action' => route('documents.files.destroy', $file), 'name' => $file->name])
+                @endcan
             </x-slot:actions>
         </x-ui.archive-entry-heading>
         <x-ui.feedback />

@@ -142,6 +142,29 @@ class DocumentController extends Controller
         return $this->fileResponse('public', $document->file_url, basename($document->file_url), $disk->mimeType($document->file_url) ?: null, $request->boolean('download'));
     }
 
+    public function destroyLegacyFile(Document $document)
+    {
+        Gate::authorize('delete', DocumentFile::class);
+
+        $path = DB::transaction(function () use ($document) {
+            $folder = Document::query()->lockForUpdate()->findOrFail($document->id);
+            abort_unless(filled($folder->file_url), 404);
+
+            $path = $folder->file_url;
+            $folder->update(['file_url' => null]);
+
+            return $path;
+        });
+
+        $redirect = redirect()->route('documents.show', $document);
+        $referencedElsewhere = Document::query()->where('file_url', $path)->exists();
+        if (! $referencedElsewhere && ! Storage::disk('public')->delete($path)) {
+            return $redirect->with('error', 'Le fichier a été retiré du dossier. Son effacement du stockage a échoué.');
+        }
+
+        return $redirect->with('success', 'Fichier supprimé du dossier.');
+    }
+
     public function destroy(Document $document)
     {
         Gate::authorize('update', $document);
