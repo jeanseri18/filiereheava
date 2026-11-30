@@ -8,13 +8,14 @@ use App\Models\Service;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 
 class PersonnelController extends Controller
 {
     /**
      * Afficher la liste de tous les utilisateurs
      */
-    public function index()
+    public function index(Request $request)
     {
         // Vérifier les permissions pour l'accès à cette page
         $currentUser = Auth::user();
@@ -22,10 +23,32 @@ class PersonnelController extends Controller
             return redirect()->route('dashboardrh')->with('error', 'Vous n\'avez pas les permissions nécessaires.');
         }
 
-        // Récupérer tous les utilisateurs avec leurs services
-        $users = User::with('service')->get();
-        
-        return view('personnel.index', compact('users'));
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'service' => ['nullable', 'integer', Rule::exists('services', 'id')],
+            'status' => ['nullable', Rule::in(['actif', 'inactif'])],
+        ]);
+
+        $query = User::query()->with('service')->orderBy('nom')->orderBy('id');
+
+        if (filled($filters['q'] ?? null)) {
+            $term = $filters['q'];
+            $query->where(function ($query) use ($term) {
+                foreach (['nom', 'email', 'matricule', 'fonction', 'numcnps'] as $field) {
+                    $query->orWhereLike($field, '%'.$term.'%');
+                }
+            });
+        }
+
+        $query->when($filters['service'] ?? null, fn ($query, $service) => $query->where('id_service', $service));
+        $query->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status));
+        $users = $query->paginate(24)->withQueryString();
+        $services = Service::query()->orderBy('nom')->get(['id', 'nom']);
+        $total = User::query()->count();
+        $active = User::query()->where('status', 'actif')->count();
+        $serviceCount = User::query()->whereNotNull('id_service')->distinct()->count('id_service');
+
+        return view('Personnel.index', compact('users', 'services', 'filters', 'total', 'active', 'serviceCount'));
     }
 
     /**
@@ -52,71 +75,11 @@ class PersonnelController extends Controller
 
         // Récupérer les documents RH associés à cet utilisateur
         $documents = DocumentRh::with(['categorie', 'sousCategorie'])
+            ->latest()
             ->where('user_id', $id)
             ->get();
 
-        return view('personnel.show', compact('user', 'documents'));
-    }
-
-    /**
-     * Afficher le formulaire de création d'un nouvel utilisateur
-     */
-    public function create()
-    {
-        // Vérifier les permissions
-        $currentUser = Auth::user();
-        if (!in_array($currentUser->permissionrh, ['rh', 'valideur'])) {
-            return redirect()->route('dashboardrh')->with('error', 'Vous n\'avez pas les permissions nécessaires.');
-        }
-
-        // Récupérer les services pour le formulaire
-        $services = Service::all();
-        
-        return view('personnel.create', compact('services'));
-    }
-
-    /**
-     * Enregistrer un nouvel utilisateur
-     */
-    public function store(Request $request)
-    {
-        // Vérifier les permissions
-        $currentUser = Auth::user();
-        if (!in_array($currentUser->permissionrh, ['rh', 'valideur'])) {
-            return redirect()->route('dashboardrh')->with('error', 'Vous n\'avez pas les permissions nécessaires.');
-        }
-
-        // Valider les données du formulaire
-        $validated = $request->validate([
-            'nom' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users',
-            'password' => 'required|string|min:8',
-            'role' => 'required|string',
-            'permissionrh' => 'required|string',
-            'fonction' => 'required|string',
-            'matricule' => 'required|string|unique:users',
-            'numcnps' => 'nullable|string',
-            'id_service' => 'required|exists:services,id',
-            'is_validator' => 'boolean',
-            'status' => 'required|string',
-        ]);
-
-        // Gérer l'upload de photo si présent
-        if ($request->hasFile('photo')) {
-            $photo = $request->file('photo');
-            $filename = time() . '.' . $photo->getClientOriginalExtension();
-            $photo->move(public_path('uploads/users'), $filename);
-            $validated['file_url'] = 'uploads/users/' . $filename;
-        }
-
-        // Hasher le mot de passe
-        $validated['password'] = Hash::make($validated['password']);
-        
-        // Créer l'utilisateur
-        User::create($validated);
-
-        return redirect()->route('personnel.index')
-            ->with('success', 'Utilisateur créé avec succès.');
+        return view('Personnel.show', compact('user', 'documents'));
     }
 
     /**
@@ -137,7 +100,7 @@ class PersonnelController extends Controller
         $user = User::findOrFail($id);
         $services = Service::all();
         
-        return view('personnel.edit', compact('user', 'services'));
+        return view('Personnel.edit', compact('user', 'services'));
     }
 
     /**
@@ -192,27 +155,4 @@ class PersonnelController extends Controller
             ->with('success', 'Utilisateur mis à jour avec succès.');
     }
 
-    /**
-     * Supprimer un utilisateur
-     */
-    public function destroy($id)
-    {
-        // Vérifier les permissions
-        $currentUser = Auth::user();
-        if (!in_array($currentUser->permissionrh, ['rh', 'valideur'])) {
-            return redirect()->route('dashboardrh')->with('error', 'Vous n\'avez pas les permissions nécessaires.');
-        }
-
-        $user = User::findOrFail($id);
-        
-        // Supprimer la photo si elle existe
-        if ($user->file_url && file_exists(public_path($user->file_url))) {
-            unlink(public_path($user->file_url));
-        }
-        
-        $user->delete();
-
-        return redirect()->route('personnel.index')
-            ->with('success', 'Utilisateur supprimé avec succès.');
-    }
 }

@@ -3,32 +3,57 @@
 
 @section('content')
 <div class="ui-page">
-    <x-ui.page-heading :title="$user->nom" :back-href="route('personnel.index')" back-label="Personnel">
-        <x-slot:actions>
-            @if (in_array(auth()->user()->permissionrh, ['rh', 'valideur'], true))
-                <a href="{{ route('personnel.edit', $user->id) }}" class="ui-button ui-button-secondary">
+    @php
+        $canManage = in_array(auth()->user()->permissionrh, ['rh', 'valideur'], true);
+    @endphp
+    <header class="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-linear-to-br from-brand-900 to-brand-700 p-5 text-white sm:p-7">
+        <div class="flex min-w-0 items-center gap-4">
+            <x-ui.avatar :name="$user->nom" :src="$user->profilePhotoUrl()" class="size-16 border-2 border-white/70 text-xl" />
+            <div class="min-w-0">
+                <a href="{{ route('personnel.index') }}" class="text-sm font-semibold text-white/90 hover:underline">Personnel</a>
+                <h1 class="mt-1 wrap-break-word text-2xl font-semibold text-white sm:text-3xl">{{ $user->nom }}</h1>
+                <p class="mt-1 wrap-break-word text-sm text-white/90">{{ $user->fonction ?: 'Fonction non renseignée' }} · {{ $user->service?->nom ?? 'Service non renseigné' }}</p>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            @if ($canManage)
+                <a href="{{ route('personnel.edit', $user->id) }}" class="ui-button border-white/50 text-white hover:bg-white/10">
                     <x-ui.icon name="edit" class="size-4" /> Modifier le dossier
                 </a>
-            @else
-                <a href="{{ route('profile.edit') }}" class="ui-button ui-button-secondary">
-                    <x-ui.icon name="person" class="size-4" /> Mon profil
+            @elseif ((int) auth()->id() === (int) $user->id)
+                <a href="{{ route('profile.edit') }}" class="ui-button border-white/50 text-white hover:bg-white/10">
+                    <x-ui.icon name="person" class="size-4" /> Modifier mon profil
                 </a>
             @endif
-        </x-slot:actions>
-    </x-ui.page-heading>
+            <span class="ui-badge {{ $user->status === 'actif' ? 'bg-white text-brand-800' : 'border border-white/40 bg-white/10 text-white' }}">
+                {{ $user->status === 'actif' ? 'Actif' : 'Inactif' }}
+            </span>
+        </div>
+    </header>
     <x-ui.feedback />
+
+    <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Synthèse du dossier RH">
+        <div class="ui-card flex items-center gap-4 p-4">
+            <span class="ui-icon-box"><x-ui.icon name="file" class="size-5" /></span>
+            <dl><dt class="text-sm text-muted">Documents RH</dt><dd class="mt-0.5 text-2xl font-semibold tabular-nums">{{ $documents->count() }}</dd></dl>
+        </div>
+        <div class="ui-card flex items-center gap-4 p-4">
+            <span class="ui-icon-box"><x-ui.icon name="calendar" class="size-5" /></span>
+            <dl><dt class="text-sm text-muted">Demandes d’absence</dt><dd class="mt-0.5 text-2xl font-semibold tabular-nums">{{ $user->demandesAbsences->count() }}</dd></dl>
+        </div>
+        <div class="ui-card flex items-center gap-4 p-4">
+            <span class="ui-icon-box"><x-ui.icon name="clock" class="size-5" /></span>
+            <dl><dt class="text-sm text-muted">Demandes de congés</dt><dd class="mt-0.5 text-2xl font-semibold tabular-nums">{{ $user->demandesDepartConges->count() }}</dd></dl>
+        </div>
+        <div class="ui-card flex items-center gap-4 p-4">
+            <span class="ui-icon-box"><x-ui.icon name="check" class="size-5" /></span>
+            <dl><dt class="text-sm text-muted">Attestations de travail</dt><dd class="mt-0.5 text-2xl font-semibold tabular-nums">{{ $user->attestationsTravail->count() }}</dd></dl>
+        </div>
+    </section>
 
     <div class="ui-grid items-start">
         <section class="ui-card md:col-span-4" aria-labelledby="employee-details">
-            <div class="ui-section-head flex items-center gap-3">
-                <x-ui.avatar :name="$user->nom" :src="$user->profilePhotoUrl()" />
-                <div>
-                    <h2 id="employee-details" class="text-base">Informations personnelles</h2>
-                    <span class="mt-1 ui-badge {{ $user->status === 'actif' ? 'ui-badge-success' : 'ui-badge-neutral' }}">
-                        {{ $user->status === 'actif' ? 'Actif' : 'Inactif' }}
-                    </span>
-                </div>
-            </div>
+            <div class="ui-section-head"><h2 id="employee-details" class="text-base">Profil professionnel</h2></div>
             <dl class="divide-y divide-line/70 px-4 py-1 sm:px-6">
                 @foreach ([
                     'Matricule' => $user->matricule,
@@ -36,8 +61,8 @@
                     'Fonction' => $user->fonction,
                     'Service' => $user->service?->nom,
                     'N° CNPS' => $user->numcnps,
-                    'Rôle' => $user->role,
-                    'Permission RH' => $user->permissionrh,
+                    'Rôle' => $user->roleLabel(),
+                    'Permission RH' => $user->hrPermissionLabel(),
                 ] as $label => $value)
                     <div class="py-2.5">
                         <dt class="text-xs text-muted">{{ $label }}</dt>
@@ -47,11 +72,10 @@
             </dl>
         </section>
 
-        <!-- Documents RH -->
         <div class="md:col-span-8 mb-4">
             <div class="ui-card">
                 <div class="ui-section-head">
-                    <h5 class="font-semibold mb-0">Documents</h5>
+                    <h2 class="text-base">Documents RH</h2>
                 </div>
                 <div class="ui-pane">
                     @if($documents->count() > 0)
@@ -70,15 +94,15 @@
                                     @foreach($documents as $document)
                                         <tr>
                                             <td>{{ $document->nom_document }}</td>
-                                            <td>{{ $document->categorie->nom_categorie ?? 'Non défini' }}</td>
-                                            <td>{{ $document->sousCategorie->nom_sous_categorie ?? 'Non défini' }}</td>
+                                            <td>{{ $document->categorie?->nom ?? 'Non défini' }}</td>
+                                            <td>{{ $document->sousCategorie?->nom ?? 'Non défini' }}</td>
                                             <td>{{ $document->created_at->format('d/m/Y') }}</td>
                                             <td>
                                                 @if($document->file_url)
-                                                    <a href="{{ asset($document->file_url) }}" class="ui-button ui-button-small ui-button-secondary" target="_blank">
+                                                    <a href="{{ route('document_rh.show', $document->id) }}" class="ui-button ui-button-small ui-button-secondary" target="_blank" rel="noopener">
                                                         <x-ui.icon name="eye" class="inline size-4" /> Voir
                                                     </a>
-                                                    <a href="{{ asset($document->file_url) }}" class="ui-button ui-button-small ui-button-primary" download>
+                                                    <a href="{{ route('document_rh.show', $document->id) }}" class="ui-button ui-button-small ui-button-secondary" download>
                                                         <x-ui.icon name="download" class="inline size-4" /> Télécharger
                                                     </a>
                                                 @else
